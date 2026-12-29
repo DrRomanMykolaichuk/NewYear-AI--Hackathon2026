@@ -180,3 +180,73 @@ def validate_manual_candidate(scenario, saved_assignments, candidate):
         if any(not isinstance(note[k], str) or not note[k].strip() for k in ("code", "text")):
             return "invalid_input"
     return None
+
+
+def validate_exchange(scenario, assignments, offer, messages):
+    """Check a structured agreement against the current working assignments.
+    Return (new assignments, error). The coordinator interprets natural language.
+    Messages must be the ordered persisted/current-turn event stream.
+    """
+    if scenario["id"] == "week-01":
+        return None, "invalid_agreement"
+    if not isinstance(offer, dict) or set(offer) != {
+        "offer_id", "before", "after", "required", "consents", "confirmation_seq"
+    }:
+        return None, "invalid_agreement"
+    oid = offer["offer_id"]
+    if not isinstance(oid, str) or not oid.strip():
+        return None, "invalid_agreement"
+    before, after = offer["before"], offer["after"]
+    if not isinstance(before, list) or not isinstance(after, list) or not before or not after:
+        return None, "invalid_agreement"
+    def index(items):
+        result = {}
+        for a in items:
+            if not isinstance(a, dict) or set(a) != {"task_id", "staff_id", "window"}:
+                raise ValueError
+            if not isinstance(a["task_id"], str) or not isinstance(a["staff_id"], str) or type(a["window"]) is not int:
+                raise ValueError
+            if a["task_id"] in result:
+                raise ValueError
+            result[a["task_id"]] = a
+        return result
+    try:
+        current, old, new = index(assignments), index(before), index(after)
+    except (ValueError, TypeError):
+        return None, "invalid_agreement"
+    if old.keys() != new.keys() or any(current.get(k) != v for k,v in old.items()):
+        return None, "invalid_agreement"
+    if any(old[k] == new[k] for k in old):
+        return None, "invalid_agreement"
+    required = {a["staff_id"] for a in before + after}
+    for field in ("required", "consents"):
+        values = offer[field]
+        if not isinstance(values, list) or any(not isinstance(v, str) for v in values):
+            return None, "invalid_agreement"
+        if len(values) != len(required) or set(values) != required:
+            return None, "invalid_agreement"
+    confirmation = offer["confirmation_seq"]
+    if type(confirmation) is not int or confirmation <= 0:
+        return None, "invalid_agreement"
+    matching = [m for m in messages if m.get("offer_id") == oid]
+    if not any(m.get("seq") == confirmation and m.get("author") == "head"
+               and m.get("kind") == "accept" for m in matching):
+        return None, "invalid_agreement"
+    for pid in required:
+        prior = [m for m in matching if m.get("author") == pid
+                 and type(m.get("seq")) is int and m["seq"] < confirmation
+                 and m.get("kind") in ("accept", "reject", "counter")]
+        if not prior or max(prior, key=lambda m: m["seq"])["kind"] != "accept":
+            return None, "invalid_agreement"
+    updated = [new.get(a["task_id"], a) for a in assignments]
+    try:
+        previous_metrics = calculate_metrics(scenario, assignments)
+        next_metrics = calculate_metrics(scenario, updated)
+    except InvalidPlan as exc:
+        return None, str(exc)
+    priority = {t["id"] for t in scenario["tasks"] if t["priority"]}
+    if next_metrics["priority_ontime"] <= previous_metrics["priority_ontime"]:
+        return None, "invalid_agreement"
+    if (set(next_metrics["late"]) - set(previous_metrics["late"])) & priority:
+        return None, "invalid_agreement"
+    return updated, None
