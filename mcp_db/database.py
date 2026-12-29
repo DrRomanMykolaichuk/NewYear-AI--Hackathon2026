@@ -7,7 +7,7 @@ from psycopg.rows import dict_row
 from psycopg.types.json import Jsonb
 
 from .cluster import DATABASE
-from .validators import InvalidPlan, manual_metrics, validate_manual_source
+from .validators import InvalidPlan, manual_metrics, validate_manual_source, validate_manual_candidate
 
 ROOT = Path(__file__).resolve().parent
 
@@ -188,3 +188,30 @@ class Store:
             state.update(source=source, assignments=assignments,
                          draft_revision=state["draft_revision"]+1)
             return {"ok": True, "draft": self._draft(state)}
+
+
+    def finalize_manual_plan(self, run_id, actor_role, expected_revision,
+                             expected_draft_revision, candidate):
+        """Publish D and reveal A/B in the same transaction."""
+        with self.pg.connect(DATABASE) as conn, conn.cursor(row_factory=dict_row) as cur:
+            state, error = self._manual_state(cur, run_id, actor_role, lock=True)
+            if not error:
+                error = self._check_versions(state, expected_revision, expected_draft_revision)
+            if not error:
+                error = validate_manual_source(state["mode"], state["source"])
+            if not error:
+                error = validate_manual_candidate(
+                    state["scenario_snapshot"], state["assignments"], candidate
+                )
+            if error:
+                return {"ok": False, "error": error}
+            rid = state["run_id"]
+            # Use the saved assignments and independently computed metrics.
+            plan = dict(candidate)
+            plan["assignments"] = state["assignments"]
+            plan["metrics"] = manual_metrics(state["scenario_snapshot"], state["assignments"])
+            cur.execute("INSERT INTO plans (run_id, plan_id, payload) VALUES (%s, %s, %s)",
+                        (rid, "D", Jsonb(plan)))
+            cur.execute("UPDATE manual_drafts SET fixed=true WHERE run_id=%s", (rid,))
+            cur.execute("UPDATE runs SET revision=revision+1 WHERE run_id=%s", (rid,))
+            return {"ok": True, "run": self._run(cur, rid)}
