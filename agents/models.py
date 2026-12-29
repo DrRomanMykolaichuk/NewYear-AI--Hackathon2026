@@ -1,4 +1,4 @@
-"""Дані S2 на межі HTTP і MCP. Приватні поля не входять у відповідь."""
+"""Дані S3.1 на межі HTTP і MCP. Приватні поля не входять у відповідь."""
 
 from typing import Annotated, Literal
 from uuid import UUID
@@ -12,6 +12,14 @@ PlanId = Literal["A", "B"]
 Role = Literal["head", "education", "research"]
 RULES_VERSION = 2
 MCP_RULES_VERSION = f"{RULES_VERSION}.0"
+
+# Контракт визначає склад груп. Ресурси, строки й порядок кандидатів дає MCP.
+SCENARIO_WINDOWS = {"week-01": (1,), "grant-01": (1, 2), "course-01": (1, 2)}
+GROUPS = {
+    "week-01": {},
+    "grant-01": {"E": ("E1", "E2", "E3"), "G": ("G1", "G2", "G3")},
+    "course-01": {"N": ("N1", "N2", "N3"), "S": ("S1", "S2", "S3")},
+}
 
 
 class Model(BaseModel):
@@ -39,9 +47,9 @@ class Task(Model):
     id: Name
     title: Name
     area: Area
-    hours: Number
+    hours: Number = Field(gt=0)
     cost: Number
-    eligible: list[Name]
+    eligible: list[Name] = Field(min_length=1)
     due: Number
     priority: bool
 
@@ -53,23 +61,29 @@ class Scenario(CatalogItem):
     tasks: list[Task] = Field(min_length=1)
 
     @model_validator(mode="after")
-    def validate_week(self):
-        if self.id != "week-01" or self.windows != [1]:
-            raise ValueError("S2 supports week-01 only")
+    def validate_scenario(self):
+        if tuple(self.windows) != SCENARIO_WINDOWS.get(self.id):
+            raise ValueError("Unknown scenario or incorrect window order")
         ids = {p.id for p in self.staff}
         if ids != {"P1", "P2", "P3", "P4", "P5"} or len(self.staff) != 5:
             raise ValueError("Expected five distinct staff members")
-        if any(set(p.capacity) != {"1"} for p in self.staff):
+        windows = {str(w) for w in self.windows}
+        if any(set(p.capacity) != windows for p in self.staff):
             raise ValueError("Missing or unexpected capacity window")
         if len({t.id for t in self.tasks}) != len(self.tasks):
             raise ValueError("Duplicate task")
+        required = {tid for group in GROUPS[self.id].values() for tid in group}
+        if required and {t.id for t in self.tasks if t.priority} != required:
+            raise ValueError("Incomplete or unexpected priority group")
         for t in self.tasks:
-            if t.due != 1 or not set(t.eligible) <= ids or len(set(t.eligible)) != len(t.eligible):
+            candidates = set(t.eligible)
+            if t.due not in self.windows or not candidates <= ids or len(candidates) != len(t.eligible):
                 raise ValueError("Invalid deadline or eligibility")
         return self
 
 
 class Assignment(Model):
+    model_config = ConfigDict(extra="forbid")
     task_id: Name
     staff_id: Name
     window: Number
@@ -95,7 +109,7 @@ class Metrics(Model):
     overloaded_count: Number
     spread_pp: float = Field(ge=0, le=100)
     groups: dict[str, dict[str, Number]]
-    grant_ready: None
+    grant_ready: bool | None
 
 
 class Plan(Model):
@@ -134,9 +148,12 @@ class Run(Model):
     @model_validator(mode="after")
     def validate_initial_state(self):
         if self.revision != 0 or self.rules_version != RULES_VERSION:
-            raise ValueError("Unexpected S2 revision or rules")
+            raise ValueError("Unexpected initial revision or rules")
         if [p.plan_id for p in self.proposals] != ["A", "B"]:
             raise ValueError("Expected A and B")
+        expected = "explain_only" if self.scenario.id == "week-01" else "ready"
+        if self.negotiation.status != expected:
+            raise ValueError("Unexpected initial negotiation state")
         return self
 
 
