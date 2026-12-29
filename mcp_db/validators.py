@@ -7,10 +7,10 @@ class InvalidPlan(ValueError):
     pass
 
 
-def calculate_metrics(scenario, assignments):
+def calculate_metrics(scenario, assignments, *, allow_empty=False):
     if not isinstance(assignments, list):
         raise InvalidPlan("invalid_input")
-    if not assignments:
+    if not assignments and not allow_empty:
         raise InvalidPlan("empty_plan")
     staff = {p["id"]: p for p in scenario["staff"]}
     tasks = {t["id"]: t for t in scenario["tasks"]}
@@ -107,4 +107,76 @@ def validate_initial_plans(scenario, rules_version, proposals):
                     return "metrics_mismatch"
             elif other != value:
                 return "metrics_mismatch"
+    return None
+
+
+def validate_manual_source(mode, source):
+    """Only blank drafts are permitted before human-first publication."""
+    if source not in ("blank", "A", "B"):
+        return "invalid_input"
+    if mode == "human_first" and source != "blank":
+        return "manual_required"
+    return None
+
+
+def manual_metrics(scenario, assignments):
+    """Empty drafts are valid; all resource checks remain identical."""
+    return calculate_metrics(scenario, assignments, allow_empty=True)
+
+
+def _same_metric(expected, supplied):
+    """Reject boolean-as-integer and malformed nested metric values."""
+    if isinstance(expected, dict):
+        return isinstance(supplied, dict) and expected.keys() == supplied.keys() and all(
+            _same_metric(v, supplied[k]) for k, v in expected.items()
+        )
+    if isinstance(expected, list):
+        return isinstance(supplied, list) and len(expected) == len(supplied) and all(
+            _same_metric(a, b) for a, b in zip(expected, supplied)
+        )
+    if isinstance(expected, float):
+        return type(supplied) in (int, float) and math.isclose(
+            expected, supplied, rel_tol=0, abs_tol=1e-8
+        )
+    return type(expected) is type(supplied) and expected == supplied
+
+
+def validate_manual_candidate(scenario, saved_assignments, candidate):
+    """Validate D against the persisted draft; never trust supplied metrics."""
+    if not saved_assignments:
+        return "empty_plan"
+    if not isinstance(candidate, dict) or set(candidate) != {
+        "plan_id", "title", "reason", "assignments", "metrics", "notes"
+    }:
+        return "invalid_input"
+    if candidate["plan_id"] != "D":
+        return "unknown_plan"
+    if any(not isinstance(candidate[k], str) or not candidate[k].strip()
+           for k in ("title", "reason")):
+        return "invalid_input"
+    try:
+        actual = calculate_metrics(scenario, candidate["assignments"])
+    except InvalidPlan as exc:
+        return str(exc)
+    def canonical(items):
+        return sorted((a["task_id"], a["staff_id"], a["window"]) for a in items)
+    if canonical(candidate["assignments"]) != canonical(saved_assignments):
+        return "invalid_input"
+    if not _same_metric(actual, candidate["metrics"]):
+        return "metrics_mismatch"
+    notes = candidate["notes"]
+    if not isinstance(notes, list):
+        return "invalid_input"
+    task_ids = {t["id"] for t in scenario["tasks"]}
+    staff_ids = {p["id"] for p in scenario["staff"]}
+    for note in notes:
+        if not isinstance(note, dict) or set(note) != {"task_id", "staff_id", "code", "text"}:
+            return "invalid_input"
+        tid, pid = note["task_id"], note["staff_id"]
+        if not isinstance(tid, str) or (pid is not None and not isinstance(pid, str)):
+            return "invalid_input"
+        if tid not in task_ids or (pid is not None and pid not in staff_ids):
+            return "unknown_id"
+        if any(not isinstance(note[k], str) or not note[k].strip() for k in ("code", "text")):
+            return "invalid_input"
     return None

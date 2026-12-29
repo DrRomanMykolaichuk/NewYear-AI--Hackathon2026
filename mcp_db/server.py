@@ -1,4 +1,4 @@
-"""S2 MCP entry point: python -m mcp_db.server."""
+"""S3.2 MCP entry point: python -m mcp_db.server."""
 import logging
 import sys
 from typing import Any
@@ -27,15 +27,36 @@ def build_server(store: Store) -> FastMCP:
         return {"ok": True, "scenario": scenario} if scenario is not None else {"ok": False, "error": "not_found"}
 
     @mcp.tool()
-    def create_run(scenario_id: str, rules_version: str, proposals: list[dict[str, Any]], actor_role: str) -> dict[str, Any]:
+    def create_run(scenario_id: str, rules_version: str, proposals: list[dict[str, Any]], actor_role: str, mode: str = "standard") -> dict[str, Any]:
         """Validate initial A/B proposals and persist an independent run."""
-        return store.create_run(scenario_id, rules_version, proposals, actor_role, validate_initial_plans)
+        return store.create_run(scenario_id, rules_version, proposals, actor_role, validate_initial_plans, mode=mode)
 
     @mcp.tool()
     def get_run(run_id: str) -> dict[str, Any]:
         """Read a saved run without changing its revision."""
         run = store.get_run(run_id)
         return {"ok": True, "run": run} if run is not None else {"ok": False, "error": "not_found"}
+
+    @mcp.tool()
+    def get_manual_draft(run_id: str, actor_role: str) -> dict[str, Any]:
+        """Read the private draft for the trusted coordinator's head role."""
+        return store.get_manual_draft(run_id, actor_role)
+
+    @mcp.tool()
+    def save_manual_draft(run_id: str, actor_role: str, expected_revision: int,
+                          expected_draft_revision: int, source: str,
+                          assignments: list[dict[str, Any]]) -> dict[str, Any]:
+        """Validate and save the complete private draft."""
+        return store.save_manual_draft(run_id, actor_role, expected_revision,
+                                       expected_draft_revision, source, assignments)
+
+    @mcp.tool()
+    def finalize_manual_plan(run_id: str, actor_role: str, expected_revision: int,
+                             expected_draft_revision: int,
+                             candidate: dict[str, Any]) -> dict[str, Any]:
+        """Atomically publish the saved D and reveal the agent plans."""
+        return store.finalize_manual_plan(run_id, actor_role, expected_revision,
+                                          expected_draft_revision, candidate)
 
     return mcp
 

@@ -74,3 +74,22 @@ CREATE TABLE IF NOT EXISTS dialogue (
 -- Future sprint tables for turns, recommendations and decisions are deferred.
 -- S2 only inserts runs and initial plans; later write operations must enforce
 -- snapshot immutability and revision checks in transactions.
+
+-- S3.2: additive migration for existing S2/S3.1 databases.
+ALTER TABLE runs ADD COLUMN IF NOT EXISTS mode text NOT NULL DEFAULT 'standard'
+    CHECK (mode IN ('standard','human_first'));
+ALTER TABLE plans DROP CONSTRAINT IF EXISTS plans_plan_id_check;
+ALTER TABLE plans ADD CONSTRAINT plans_plan_id_check CHECK (plan_id IN ('A','B','C','D'));
+
+CREATE TABLE IF NOT EXISTS manual_drafts (
+    run_id uuid PRIMARY KEY REFERENCES runs(run_id),
+    draft_revision integer NOT NULL DEFAULT 0 CHECK (draft_revision >= 0),
+    source text NOT NULL DEFAULT 'blank' CHECK (source IN ('blank','A','B')),
+    assignments jsonb NOT NULL DEFAULT '[]'::jsonb CHECK (jsonb_typeof(assignments) = 'array'),
+    fixed boolean NOT NULL DEFAULT false
+);
+
+-- Old runs retain standard mode and an empty private draft.
+INSERT INTO manual_drafts (run_id)
+SELECT run_id FROM runs
+ON CONFLICT (run_id) DO NOTHING;
