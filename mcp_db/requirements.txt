@@ -1,0 +1,3 @@
+portable-postgresql-manager[bundled] @ git+https://github.com/DrRomanMykolaichuk/PortablePostgreSQLManager.git@b21ae5b45217a51f52ffcc04fe3040b6e962df3f
+mcp>=1.12,<2
+psycopg[binary]>=3.2,<4
