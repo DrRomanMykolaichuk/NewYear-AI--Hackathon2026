@@ -8,7 +8,7 @@ from pathlib import Path
 from unittest.mock import patch
 from uuid import uuid4
 
-from agents.gateway import StdioTools, server_parameters
+from agents.gateway import StdioTools, ToolError, server_parameters
 from agents.tests.test_api import RUNS, browser
 
 
@@ -22,6 +22,7 @@ class ChatIntegration(unittest.IsolatedAsyncioTestCase):
         self.addCleanup(home.cleanup)
         params = server_parameters()
         params.env["DEPARTMENT_PG_HOME"] = str(Path(home.name) / "private-pg")
+        self.pg_home = Path(params.env["DEPARTMENT_PG_HOME"])
         self.tools = StdioTools(params, timeout=60)
         provider = patch.dict(os.environ, AGENTS_CHAT_PROVIDER="rules")
         provider.start()
@@ -80,6 +81,14 @@ class ChatIntegration(unittest.IsolatedAsyncioTestCase):
                 for resp in [await c.get(page), await c.get(path+"/chat"),
                              await c.post(path+"/chat/messages", json=message("Обираю A",0))]:
                     self.assertEqual((resp.status_code,resp.json()["detail"]), (409,"manual_required"))
+                access = dict(run_id=path.rsplit("/", 1)[1], actor_role="head")
+                with self.assertRaisesRegex(ToolError, "manual_required"):
+                    await self.tools.call("get_dialogue", "dialogue", **access)
+                with self.assertRaisesRegex(ToolError, "manual_required"):
+                    await self.tools.call("append_turn", "dialogue", **access,
+                                          expected_revision=0, turn_id=str(uuid4()),
+                                          input={"recipient":"all", "text":"Обираю A"},
+                                          replies=[], dialogue_state={}, candidate=None)
                 versions = dict(expected_revision=0, expected_draft_revision=0)
                 save = await c.put(path+"/manual", json=dict(**versions, source="blank",
                                    assignments=[dict(task_id="G1",staff_id="P1",window=1)]))
@@ -93,6 +102,10 @@ class ChatIntegration(unittest.IsolatedAsyncioTestCase):
                     "Погоджую U2" if second else "Відхиляю U2",
                 ], 1):
                     d = await self.send(c, path, message(text, rev, "P2" if rev == 2 else "all"))
+                    if rev == 3 and first:
+                        self.assertEqual([(m["author"], m["kind"], m["offer_id"])
+                                          for m in d["messages"][-2:]],
+                                         [("head", "accept", "U1"), ("coordinator", "agreement", "U1")])
                     board = (await c.get(path)).json()
                     self.assertEqual(board["proposals"], fixed["proposals"])
                     self.assertEqual(board["negotiation"], d["negotiation"])
@@ -110,6 +123,8 @@ class ChatIntegration(unittest.IsolatedAsyncioTestCase):
                     self.assertEqual(plan["plan_id"], "C")
                     m = plan["metrics"]
                     self.assertEqual((m["priority_ontime"],m["spent"],m["grant_ready"]), (expected,12,second))
+                    if second:
+                        self.assertAlmostEqual(m["spread_pp"], 100/3)
                     self.assertEqual(m["late"], [] if second else ["G3"])
                 else:
                     self.assertEqual(len(after["proposals"]), 3)
@@ -131,3 +146,40 @@ class ChatIntegration(unittest.IsolatedAsyncioTestCase):
             self.assertEqual([p["plan_id"] for p in board["proposals"]], ["A","B","C"])
             m = board["proposals"][-1]["metrics"]
             self.assertEqual((m["priority_ontime"],m["spent"],m["spread_pp"]), (6,14,50))
+
+    async def test_t11_early_deadline(self):
+        # Окремий тимчасовий кластер. Змінюємо тільки синтетичні дані до старту MCP.
+        from mcp_db.cluster import DATABASE, running_cluster
+        from mcp_db.database import Store
+
+        with running_cluster(self.pg_home) as pg:
+            Store(pg).initialize()
+            with pg.connect(DATABASE) as conn:
+                changed = conn.execute("UPDATE tasks SET due=1 WHERE scenario_id='course-01' AND id='S3'")
+                self.assertEqual(changed.rowcount, 1)
+        async with browser(self.tools) as c:
+            path = await self.start(c, "course-01")
+            before = (await c.get(path)).json()
+            d = await self.send(c, path, message("Обираю B. Як прискорити N1 без затримки S1?", 0, "P2"))
+            self.assertIsNone(d["pending"])
+            self.assertEqual(d["messages"][-1]["kind"], "reject")
+            self.assertIn("S3", d["messages"][-1]["text"])
+            await self.send(c, path, message("Приймаю U1", 1))
+            end = await self.send(c, path, message("Завершую переговори", 2))
+            self.assertEqual(end["negotiation"]["status"], "no_agreement")
+            self.assertEqual((await c.get(path)).json()["proposals"], before["proposals"])
+
+    async def test_t12_superseded_offer_and_base_lock(self):
+        async with browser(self.tools) as c:
+            path = await self.start(c)
+            start = await self.send(c, path, message("Обираю A", 0))
+            same = await self.send(c, path, message("Обираю B", 1))
+            self.assertEqual(same["messages"][-1]["kind"], "clarify")
+            await self.send(c, path, message("Передайте E1 колезі P2", 2))
+            await self.send(c, path, message("Передайте E3 колезі P3", 3))
+            await self.tools.close()
+            for rev, text in enumerate(("Приймаю U1", "Добре"), 4):
+                d = await self.send(c, path, message(text, rev))
+                self.assertEqual(d["pending"]["offer_id"], "U2")
+                self.assertEqual(d["working_plan"], start["working_plan"])
+                self.assertEqual(d["negotiation"]["accepted_count"], 0)

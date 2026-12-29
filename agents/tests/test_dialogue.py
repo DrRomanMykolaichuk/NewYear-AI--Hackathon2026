@@ -133,12 +133,22 @@ class DialogueTest(unittest.TestCase):
                     self.assertAlmostEqual(m.spread_pp, 100/3)
                     self.assertEqual(positions(plan)["E3"].window, 2)
 
+    def test_latest_position_overrides_consent(self):
+        c = Conversation()
+        c.send("Обираю A")
+        c.send("Передайте E1 колезі P2")
+        d = c.dialogue
+        vote = next(m for m in d.messages if m.author == "P2" and m.kind == "accept")
+        d.messages.append(vote.model_copy(update={"seq": len(d.messages)+1, "kind": "counter"}))
+        with self.assertRaisesRegex(ToolError, "invalid_agreement"):
+            c.send("Приймаю U1")
+
     def test_new_number_and_incomplete_votes(self):
         c = Conversation()
         c.send("Обираю A")
         c.send("Передайте E1 колезі P2")
         self.assertEqual(c.send("Передайте E3 колезі P3").state.pending.offer_id, "U2")
-        self.assertIsNone(c.send("Погоджую U1").agreement)
+        self.assertEqual(c.send("Погоджую U1").state.negotiation.accepted_count, 0)
         d = c.dialogue
         d.pending.consents.pop()
         with self.assertRaisesRegex(ToolError, "invalid_agreement"):
@@ -158,7 +168,7 @@ class DialogueTest(unittest.TestCase):
             if early:
                 self.assertIsNone(turn.state.pending)
                 self.assertIn("S3", turn.replies[-1]["text"])
-                self.assertIsNone(c.send("Погоджую U1").agreement)
+                self.assertEqual(c.send("Погоджую U1").state.negotiation.accepted_count, 0)
                 self.assertIsNone(c.send("Завершую переговори").candidate)
             else:
                 self.assertEqual(turn.state.pending.required, ["P1", "P2"])

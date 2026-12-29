@@ -153,7 +153,6 @@ def reason_for_consent(s: Scenario, plan: Plan, person: str, offer: Offer) -> st
 class Turn:
     state: Dialogue
     replies: list[dict] = field(default_factory=list)
-    agreement: Offer | None = None
     candidate: Plan | None = None
 
     def say(self, text, author="coordinator", kind="answer", offer=None):
@@ -161,8 +160,7 @@ class Turn:
 
     def arguments(self, body: Submission) -> dict:
         state = self.state.model_dump(mode="json", include={"working_plan", "negotiation", "pending"})
-        if self.agreement:
-            state["agreement"] = self.agreement.model_dump(mode="json")
+        # MCP відновлює угоду з попереднього pending та події agreement координатора.
         return dict(run_id=str(self.state.run_id), actor_role="head", turn_id=body.turn_id,
                     expected_revision=body.expected_revision, input={"recipient": body.recipient, "text": body.text},
                     replies=self.replies, dialogue_state=state,
@@ -179,14 +177,14 @@ class Turn:
             self.say(f"{offer.offer_id} відхилено. Робочий план без змін.", kind="reject", offer=offer.offer_id)
         else:
             # Перевіряємо також фактичні події, а не лише список згод у пропозиції.
-            votes = {m.author for m in d.messages if m.kind == "accept" and m.offer_id == offer.offer_id}
-            if votes != set(offer.required):
+            votes = {m.author: m.kind for m in d.messages
+                     if m.offer_id == offer.offer_id and m.kind in ("accept", "reject", "counter")}
+            if any(votes.get(pid) != "accept" for pid in offer.required):
                 raise ToolError("invalid_agreement")
             try:
                 working = revise(s, d.working_plan, offer)
             except InvalidPlan as exc:
                 raise ToolError("invalid_agreement") from exc
-            self.agreement = offer.model_copy(update={"confirmation_seq": len(d.messages) + 1})
             d.working_plan = working
             n.accepted_count += 1
             n.summary = f"Відносно {base.plan_id} — {changes(base.assignments, working.assignments)}. {score(working)}"
@@ -277,7 +275,7 @@ def respond(run: Run, previous: Dialogue, body: Submission) -> Turn:
                      kind="clarify")
             return turn
         if intent.base and intent.base != n.base_plan_id:
-            if d.pending or n.accepted_count:
+            if n.base_plan_id is not None:
                 turn.say("Основа обміну вже визначена. Для іншої стратегії відкрийте нову спробу.",
                          kind="clarify")
                 return turn
