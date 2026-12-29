@@ -1,0 +1,76 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1240" height="838" viewBox="0 0 1240 838" role="img" aria-labelledby="name desc">
+<title id="name">Пояснення R3 · контрольний тиждень</title>
+<desc id="desc">Ескіз окремого чату завідувача з працівниками кафедри. P4 і P5 пояснюють вибір виконавця для R3.</desc>
+<g font-family="Arial, Liberation Sans, sans-serif">
+<rect x="0" y="0" width="1240" height="838" fill="#f1f5f6" rx="0" stroke="none"/>
+<rect x="0" y="0" width="1240" height="72" fill="#123449" rx="0" stroke="none"/>
+<path d="M45 31l16 -9 16 9H45Zm3 5v12m8 -12v12m10 -12v12m8 -12v12M44 53h34" stroke="#8ddcc8" stroke-width="2.4" fill="none" stroke-linejoin="round" stroke-linecap="round"/>
+<text x="94" y="45" font-size="23" fill="#fff" font-weight="700" text-anchor="start" letter-spacing="0">Віртуальна кафедра</text>
+<path d="M358 24v25" stroke="#537283" stroke-width="1" fill="none" stroke-linejoin="round" stroke-linecap="round"/>
+<text x="383" y="44" font-size="18" fill="#cfe1e7" font-weight="400" text-anchor="start" letter-spacing="0">Завідувач</text>
+<rect x="1028" y="15" width="168" height="42" fill="#22485c" rx="10" stroke="#537789"/>
+<path d="M1063 36h-17m7 -7 -7 7 7 7" stroke="#fff" stroke-width="2" fill="none" stroke-linejoin="round" stroke-linecap="round"/>
+<text x="1076" y="42" font-size="18" fill="#fff" font-weight="700" text-anchor="start" letter-spacing="0">До дошки</text>
+<text x="44" y="127" font-size="34" fill="#153144" font-weight="700" text-anchor="start" letter-spacing="0">Чат зі співробітниками</text>
+<text x="45" y="160" font-size="18" fill="#506878" font-weight="400" text-anchor="start" letter-spacing="0">week-01   /   Контрольний тиждень    ·    Спроба 3A72    ·    План A</text>
+<rect x="944" y="102" width="252" height="43" fill="#d7f2eb" rx="22" stroke="none"/>
+<text x="1070" y="129" font-size="17" fill="#056c61" font-weight="700" text-anchor="middle" letter-spacing="0">Режим пояснення</text>
+<rect x="44" y="188" width="760" height="600" fill="#fff" rx="18" stroke="#d6e2e6"/>
+<rect x="828" y="188" width="368" height="600" fill="#fff" rx="18" stroke="#d6e2e6"/>
+<text x="76" y="231" font-size="16" fill="#506878" font-weight="700" text-anchor="start" letter-spacing="0">Кому</text>
+<rect x="139" y="203" width="350" height="44" fill="#fff" rx="9" stroke="#d6e2e6"/>
+<text x="156" y="231" font-size="17" fill="#153144" font-weight="700" text-anchor="start" letter-spacing="0">P5  ·  Асистентка з аналітики</text>
+<path d="M459 222l6 6 6 -6" stroke="#506878" stroke-width="2" fill="none" stroke-linejoin="round" stroke-linecap="round"/>
+<text x="772" y="231" font-size="15" fill="#506878" font-weight="400" text-anchor="end" letter-spacing="0">Тільки для завідувача</text>
+<path d="M45 262h758" stroke="#d6e2e6" stroke-width="1" fill="none" stroke-linejoin="round" stroke-linecap="round"/>
+<rect x="218" y="279" width="556" height="72" fill="#eaf1fc" rx="13" stroke="none"/>
+<text x="236" y="304" font-size="15" fill="#15548a" font-weight="700" text-anchor="start" letter-spacing="0">Ви  →  P4</text>
+<text x="236" y="330" font-size="18" fill="#153144" font-weight="400" text-anchor="start" letter-spacing="0">P4, чому відмовилися від R3?</text>
+<rect x="76" y="363" width="42" height="42" fill="#d7f2eb" rx="21" stroke="none"/>
+<text x="97" y="390" font-size="17" fill="#056c61" font-weight="700" text-anchor="middle" letter-spacing="0">P4</text>
+<rect x="129" y="362" width="646" height="96" fill="#f2f6f7" rx="13" stroke="none"/>
+<text x="147" y="387" font-size="15" fill="#056c61" font-weight="700" text-anchor="start" letter-spacing="0">P4  ·  Викладач баз даних</text>
+<text x="147" y="413" font-size="18" fill="#153144" font-weight="400" text-anchor="start" letter-spacing="0">Маю 6 годин на тиждень. Лабораторна C4 зайняла 4.</text>
+<text x="147" y="437" font-size="18" fill="#153144" font-weight="400" text-anchor="start" letter-spacing="0">Для R3 потрібно ще 4, а залишилося 2. Пропоную P5.</text>
+<rect x="218" y="469" width="556" height="72" fill="#eaf1fc" rx="13" stroke="none"/>
+<text x="236" y="494" font-size="15" fill="#15548a" font-weight="700" text-anchor="start" letter-spacing="0">Ви  →  P5</text>
+<text x="236" y="520" font-size="18" fill="#153144" font-weight="400" text-anchor="start" letter-spacing="0">P5, чи вистачало вам часу й коштів на R3?</text>
+<rect x="76" y="553" width="42" height="42" fill="#d7f2eb" rx="21" stroke="none"/>
+<text x="97" y="580" font-size="17" fill="#056c61" font-weight="700" text-anchor="middle" letter-spacing="0">P5</text>
+<rect x="129" y="552" width="646" height="120" fill="#f2f6f7" rx="13" stroke="none"/>
+<text x="147" y="577" font-size="15" fill="#056c61" font-weight="700" text-anchor="start" letter-spacing="0">P5  ·  Асистентка з аналітики</text>
+<text x="147" y="603" font-size="18" fill="#153144" font-weight="400" text-anchor="start" letter-spacing="0">Так. Маю допуск до R3. На момент пропозиції всі 4 години</text>
+<text x="147" y="627" font-size="18" fill="#153144" font-weight="400" text-anchor="start" letter-spacing="0">були вільні. Робота коштує 3 із 5 доступних одиниць. Після R3</text>
+<text x="147" y="651" font-size="18" fill="#153144" font-weight="400" text-anchor="start" letter-spacing="0">маю 0 вільних годин, а в бюджеті залишилося 2 одиниці.</text>
+<rect x="75" y="697" width="543" height="56" fill="#fff" rx="11" stroke="#d6e2e6"/>
+<text x="93" y="732" font-size="18" fill="#506878" font-weight="400" text-anchor="start" letter-spacing="0">Введіть запитання до P5…</text>
+<rect x="630" y="697" width="144" height="56" fill="#056c61" rx="11" stroke="none"/>
+<text x="702" y="732" font-size="18" fill="#fff" font-weight="700" text-anchor="middle" letter-spacing="0">Надіслати</text>
+<text x="76" y="774" font-size="15" fill="#506878" font-weight="400" text-anchor="start" letter-spacing="0">Відповіді пояснюють план. Призначення залишаються чинними.</text>
+<text x="859" y="230" font-size="14" fill="#056c61" font-weight="700" text-anchor="start" letter-spacing="1.4">ЗАВДАННЯ  R3</text>
+<text x="859" y="266" font-size="24" fill="#153144" font-weight="700" text-anchor="start" letter-spacing="0">Аналіз набору даних</text>
+<text x="859" y="307" font-size="17" fill="#506878" font-weight="400" text-anchor="start" letter-spacing="0">Потрібно часу</text>
+<text x="1166" y="307" font-size="18" fill="#153144" font-weight="700" text-anchor="end" letter-spacing="0">4 год</text>
+<text x="859" y="338" font-size="17" fill="#506878" font-weight="400" text-anchor="start" letter-spacing="0">Вартість</text>
+<text x="1166" y="338" font-size="18" fill="#153144" font-weight="700" text-anchor="end" letter-spacing="0">3 од.</text>
+<path d="M859 362h307" stroke="#d6e2e6" stroke-width="1" fill="none" stroke-linejoin="round" stroke-linecap="round"/>
+<text x="859" y="397" font-size="14" fill="#506878" font-weight="700" text-anchor="start" letter-spacing="1.4">ДО ПРИЗНАЧЕННЯ</text>
+<text x="859" y="435" font-size="17" fill="#506878" font-weight="400" text-anchor="start" letter-spacing="0">P4  ·  вільно</text>
+<text x="1166" y="435" font-size="18" fill="#885214" font-weight="700" text-anchor="end" letter-spacing="0">2 із 6 год</text>
+<rect x="859" y="450" width="307" height="8" fill="#e0ebed" rx="4" stroke="none"/>
+<rect x="859" y="450" width="102.33333333333333" height="8" fill="#b57822" rx="4" stroke="none"/>
+<text x="859" y="498" font-size="17" fill="#506878" font-weight="400" text-anchor="start" letter-spacing="0">P5  ·  вільно</text>
+<text x="1166" y="498" font-size="18" fill="#056c61" font-weight="700" text-anchor="end" letter-spacing="0">4 із 4 год</text>
+<rect x="859" y="513" width="307" height="8" fill="#e0ebed" rx="4" stroke="none"/>
+<rect x="859" y="513" width="307" height="8" fill="#03786b" rx="4" stroke="none"/>
+<rect x="850" y="550" width="324" height="74" fill="#e3f6ef" rx="12" stroke="none"/>
+<text x="869" y="581" font-size="20" fill="#056c61" font-weight="700" text-anchor="start" letter-spacing="0">Виконавець  ·  P5</text>
+<text x="869" y="607" font-size="16" fill="#056c61" font-weight="400" text-anchor="start" letter-spacing="0">Після виконання вільно 0 год</text>
+<text x="859" y="665" font-size="14" fill="#506878" font-weight="700" text-anchor="start" letter-spacing="1.4">ЗАЛИШОК ЗА ПЛАНОМ A</text>
+<text x="859" y="704" font-size="17" fill="#506878" font-weight="400" text-anchor="start" letter-spacing="0">Вільні години</text>
+<text x="1166" y="704" font-size="18" fill="#153144" font-weight="700" text-anchor="end" letter-spacing="0">4 із 32</text>
+<text x="859" y="740" font-size="17" fill="#506878" font-weight="400" text-anchor="start" letter-spacing="0">Бюджет</text>
+<text x="1166" y="740" font-size="18" fill="#153144" font-weight="700" text-anchor="end" letter-spacing="0">2 із 14 од.</text>
+<text x="44" y="819" font-size="15" fill="#506878" font-weight="400" text-anchor="start" letter-spacing="0">S1   /   Ескіз сторінки   ·   Синтетичний приклад</text>
+<text x="1196" y="819" font-size="15" fill="#506878" font-weight="700" text-anchor="end" letter-spacing="0">01   /   Пояснення призначення</text>
+</g></svg>
