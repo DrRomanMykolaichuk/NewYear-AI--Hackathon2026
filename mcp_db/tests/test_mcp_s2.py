@@ -52,7 +52,7 @@ class MCPIntegration(unittest.IsolatedAsyncioTestCase):
                     tools = await session.list_tools()
                     self.assertEqual({t.name for t in tools.tools}, {"list_scenarios","get_scenario","create_run","get_run"})
                     catalog = (await call(session, "list_scenarios"))["scenarios"]
-                    self.assertEqual([s["id"] for s in catalog], ["week-01"])
+                    self.assertEqual([s["id"] for s in catalog], ["course-01","grant-01","week-01"])
                     scenario = (await call(session, "get_scenario", {"scenario_id":"week-01"}))["scenario"]
                     self.assertEqual((len(scenario["staff"]),len(scenario["tasks"]),scenario["budget"]), (5,9,14))
                     plans = proposals(scenario)

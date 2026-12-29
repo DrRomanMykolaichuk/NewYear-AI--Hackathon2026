@@ -1,4 +1,4 @@
-"""Independent resource and metric checks for the S2 control scenario."""
+"""Independent resource and metric checks for all S3 scenarios."""
 import math
 from fractions import Fraction
 
@@ -49,6 +49,15 @@ def calculate_metrics(scenario, assignments):
         limit = sum(p["capacity"].values())
         ratios.append(Fraction(sum(hours[pid].values()), limit) if limit else Fraction(0))
     spread = float((max(ratios)-min(ratios))*100)
+    prefixes = {"grant-01": ("E", "G"), "course-01": ("N", "S")}.get(scenario["id"], ())
+    groups = {}
+    for prefix in prefixes:
+        required = [t for t in priority if t["id"].startswith(prefix)]
+        groups[prefix] = {
+            "total": len(required),
+            "ontime": sum(t["id"] in seen and seen[t["id"]] <= t["due"] for t in required),
+        }
+    grant_ready = groups["G"]["ontime"] == 3 if scenario["id"] == "grant-01" else None
     return {
         "spent": spent, "hours": hours, "completed": completed,
         "priority_total": len(priority),
@@ -56,13 +65,13 @@ def calculate_metrics(scenario, assignments):
         "priority_ontime": sum(t["id"] in seen and t["id"] not in late for t in priority),
         "late": late, "deferred": [tid for tid in tasks if tid not in seen],
         "qualified_count": len(seen), "overloaded_count": 0,
-        "spread_pp": spread, "groups": {}, "grant_ready": None,
+        "spread_pp": spread, "groups": groups, "grant_ready": grant_ready,
     }
 
 
 def validate_initial_plans(scenario, rules_version, proposals):
-    """Return a contract error code or None; S3 extends scenario metrics."""
-    if scenario["id"] != "week-01":
+    """Return a contract error code or None for initial A/B plans."""
+    if scenario["id"] not in ("week-01", "grant-01", "course-01"):
         return "invalid_input"
     if not isinstance(rules_version, str) or not rules_version.strip():
         return "invalid_input"

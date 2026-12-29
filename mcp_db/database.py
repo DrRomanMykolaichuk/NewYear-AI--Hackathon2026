@@ -16,24 +16,29 @@ class Store:
         self.pg = pg
 
     def initialize(self):
-        scenario = json.loads((ROOT / "data/week-01.json").read_text(encoding="utf-8"))
+        # Load all three canonical catalogs in one transaction.
+        scenarios = [
+            json.loads((ROOT / "data" / filename).read_text(encoding="utf-8"))
+            for filename in ("week-01.json", "grant-01.json", "course-01.json")
+        ]
         with self.pg.connect(DATABASE) as conn:
-            conn.execute((ROOT / "sql/schema.sql").read_text(encoding="utf-8"))
-            sid = scenario["id"]
             conn.execute("SELECT pg_advisory_xact_lock(170201)")
-            if conn.execute("SELECT 1 FROM scenarios WHERE id=%s", (sid,)).fetchone():
-                return
-            conn.execute("INSERT INTO scenarios VALUES (%s,%s,%s,%s)", (sid, scenario["title"], scenario["event"], scenario["budget"]))
-            for w in scenario["windows"]:
-                conn.execute("INSERT INTO windows VALUES (%s,%s)", (sid,w))
-            for pos, p in enumerate(scenario["staff"]):
-                conn.execute("INSERT INTO staff VALUES (%s,%s,%s,%s)", (sid,p["id"],p["name"],pos))
-                for w,h in p["capacity"].items():
-                    conn.execute('INSERT INTO capacity (scenario_id, staff_id, "window", hours) VALUES (%s,%s,%s,%s)', (sid,p["id"],int(w),h))
-            for pos,t in enumerate(scenario["tasks"]):
-                conn.execute("INSERT INTO tasks VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s)", (sid,t["id"],t["title"],t["area"],t["hours"],t["cost"],t["due"],t["priority"],pos))
-                for order,pid in enumerate(t["eligible"]):
-                    conn.execute("INSERT INTO eligibility VALUES (%s,%s,%s,%s)", (sid,t["id"],pid,order))
+            conn.execute((ROOT / "sql/schema.sql").read_text(encoding="utf-8"))
+            for scenario in scenarios:
+                sid = scenario["id"]
+                if conn.execute("SELECT 1 FROM scenarios WHERE id=%s", (sid,)).fetchone():
+                    continue
+                conn.execute("INSERT INTO scenarios VALUES (%s,%s,%s,%s)", (sid, scenario["title"], scenario["event"], scenario["budget"]))
+                for w in scenario["windows"]:
+                    conn.execute("INSERT INTO windows VALUES (%s,%s)", (sid,w))
+                for pos, p in enumerate(scenario["staff"]):
+                    conn.execute("INSERT INTO staff VALUES (%s,%s,%s,%s)", (sid,p["id"],p["name"],pos))
+                    for w,h in p["capacity"].items():
+                        conn.execute('INSERT INTO capacity (scenario_id, staff_id, "window", hours) VALUES (%s,%s,%s,%s)', (sid,p["id"],int(w),h))
+                for pos,t in enumerate(scenario["tasks"]):
+                    conn.execute("INSERT INTO tasks VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s)", (sid,t["id"],t["title"],t["area"],t["hours"],t["cost"],t["due"],t["priority"],pos))
+                    for order,pid in enumerate(t["eligible"]):
+                        conn.execute("INSERT INTO eligibility VALUES (%s,%s,%s,%s)", (sid,t["id"],pid,order))
 
     def list_scenarios(self):
         with self.pg.connect(DATABASE, "reader") as conn, conn.cursor(row_factory=dict_row) as cur:
