@@ -39,7 +39,7 @@ function createManual(C){
       if(this.busy||this.closed)return false;
       const epoch=++this.epoch;this.busy=true;this.error=null;this.emit();
       try{const value=await work();if(this.closed||epoch!==this.epoch)return false;return value}
-      catch(e){if(!this.closed&&epoch===this.epoch){this.error={code:e.code??"network",status:e.status,free:e.free,need:e.need};if(e.status===403){this.local=null;this.saved=null;this.metrics=null;this.history=[];this.canFinalize=false;this.conflict={code:this.error.code,remote:null,remoteRun:null};this.notice="recovery"}else if(e.status===409||e.status===503||!e.status||e.status>=500){this.conflict={code:this.error.code,remote:null,remoteRun:null};this.notice="recovery"}}return false}
+      catch(e){if(!this.closed&&epoch===this.epoch){this.error={code:e.code??"network",status:e.status,free:e.free,need:e.need};if(e.status===401||e.status===403){this.local=null;this.saved=null;this.metrics=null;this.history=[];this.canFinalize=false;this.conflict={code:this.error.code,remote:null,remoteRun:null};this.notice="recovery"}else if(e.status===409||e.status===503||!e.status||e.status>=500){this.conflict={code:this.error.code,remote:null,remoteRun:null};this.notice="recovery"}}return false}
       finally{if(!this.closed&&epoch===this.epoch){this.busy=false;this.emit()}}
     }
     async load(){

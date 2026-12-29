@@ -1,7 +1,7 @@
 /* Production UI behavioral checks with a minimal DOM adapter; not Chromium. */
 const fs=require('node:fs'),path=require('node:path');
 const C=require('../s3-core.js');
-const html=fs.readFileSync(path.join(__dirname,'../index.html'),'utf8');
+const html=fs.readFileSync(path.join(__dirname,'../s3.1/index.html'),'utf8');
 const app=fs.readFileSync(path.join(__dirname,'../s3-app.js'),'utf8');
 function harness(html,app,C,{query="",role="head",store={},fail=0,lang="uk",onlyWeek=false}={}){
  const markup=html.split("<!-- S3-JS-BEGIN -->")[0],decode=s=>s.replace(/&(?:amp|lt|gt|quot|#39);/g,x=>({"&amp;":"&","&lt;":"<","&gt;":">","&quot;":'"',"&#39;":"'"}[x]));

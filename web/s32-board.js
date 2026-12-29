@@ -5,7 +5,7 @@
   const copy={
     manualTitle:["Мій план D","My plan D"],modeLabel:["Режим спроби","Run mode"],standard:["Звичайний","Standard"],human_first:["Спочатку рішення людини","Human decision first"],
     standardDesc:["A/B доступні відразу; D — приватна чернетка до фіксації.","A/B visible immediately; D stays private until publication."],humanDesc:["A/B відкриються лише після фіксації власного D.","A/B unlock only after publishing your own D."],
-    conditions:["Умови сценарію","Scenario conditions"],waiting:["Завідувач готує власне рішення. Плани агентів відкриються після фіксації D.","The head is preparing a decision. Agent plans unlock after D is published."],
+    conditions:["Умови сценарію","Scenario conditions"],recovery:["Потрібно перечитати стан","Read the current state"],review:["Порівняйте локальну й серверну версії","Compare local and server versions"],remote:["Відкрити серверну версію","Use server version"],waiting:["Завідувач готує власне рішення. Плани агентів відкриються після фіксації D.","The head is preparing a decision. Agent plans unlock after D is published."],
     private:["Приватна чернетка D","Private draft D"],fixed:["План D зафіксовано; спроба залишається відкритою.","D is fixed; the run remains open."],pending:["План D ще не зафіксовано.","Plan D has not been published."],
     pool:["Нерозподілені","Unassigned"],staff:["Працівник","Staff member"],window:["Вікно","Window"],due:["Строк","Due"],hour:["год","h"],units:["од.","units"],teaching:["Навчання","Teaching"],research:["Наука","Research"],mentoring:["Консультації","Mentoring"],priority:["Пріоритетне","Priority"],optional:["Додаткове","Optional"],
     choose:["Оберіть картку","Select a task"],selectTask:["Завдання","Task"],assign:["Призначити","Assign"],move:["Призначити / перенести","Assign / move"],back:["Повернути в пул","Return to pool"],undo:["Скасувати останню дію","Undo last action"],clear:["Очистити","Clear"],copyA:["Копія A","Copy A"],copyB:["Копія B","Copy B"],save:["Зберегти чернетку","Save draft"],finalize:["Зафіксувати D","Publish D"],retry:["Повторити читання","Retry reading"],read:["Перечитати стан","Read latest state"],keep:["Звірено: залишити мої зміни","Reviewed: keep my changes"],remote:["Відкрити серверну версію","Use server version"],discard:["Закрити локальну копію","Dismiss local copy"],
@@ -35,7 +35,7 @@
     const b=plans.find(p=>p.plan_id===base),d=plans.find(p=>["D","draft"].includes(p.plan_id));
     const cell=(p,id)=>{const a=p.assignments.find(x=>x.task_id===id);return a?a.staff_id+" · "+t("window")+" "+a.window:t("deferred")};
     const header=`<thead><tr><th scope="col">${esc(t("task"))}</th>${plans.map(p=>`<th scope="col">${esc(title(p))}</th>`).join("")}</tr></thead>`;
-    return `<div class="d-comparison"><h3>${esc(t("comparison"))}</h3><div class="d-table-wrap" tabindex="0"><table class="d-table">${header}<tbody>${rows.map(([key,val])=>`<tr><th scope="row">${esc(t(key))}</th>${plans.map(p=>`<td>${esc(val(p))}</td>`).join("")}</tr>`).join("")}</tbody></table></div><h3>${esc(t("task"))}${b&&d?" · "+esc(t("difference"))+" "+esc(b.plan_id):""}</h3>${b&&d?`<label>${esc(t("base"))} <select id="compare-base"><option value="A" ${base==="A"?"selected":""}>A</option><option value="B" ${base==="B"?"selected":""}>B</option></select></label>`:""}<div class="d-table-wrap" tabindex="0"><table class="d-table">${header}<tbody>${s.tasks.map(x=>`<tr><th scope="row" title="${esc(label(x.title,lang))}">${esc(x.id)}${x.priority?"":"*"}</th>${plans.map(p=>`<td class="${b&&d&&p===d&&cell(d,x.id)!==cell(b,x.id)?"d-difference":""}">${esc(cell(p,x.id))}</td>`).join("")}</tr>`).join("")}</tbody></table></div></div>`;
+    return `<div class="d-comparison"><h3>${esc(t("comparison"))}</h3><div class="d-table-wrap" tabindex="0" role="region" aria-label="${esc(t("comparison"))}"><table class="d-table">${header}<tbody>${rows.map(([key,val])=>`<tr><th scope="row">${esc(t(key))}</th>${plans.map(p=>`<td>${esc(val(p))}</td>`).join("")}</tr>`).join("")}</tbody></table></div><h3>${esc(t("task"))}${b&&d?" · "+esc(t("difference"))+" "+esc(b.plan_id):""}</h3>${b&&d?`<label>${esc(t("base"))} <select id="compare-base"><option value="A" ${base==="A"?"selected":""}>A</option><option value="B" ${base==="B"?"selected":""}>B</option></select></label>`:""}<div class="d-table-wrap" tabindex="0"><table class="d-table">${header}<tbody>${s.tasks.map(x=>`<tr><th scope="row" title="${esc(label(x.title,lang))}">${esc(x.id)}${x.priority?"":"*"}</th>${plans.map(p=>`<td class="${b&&d&&p===d&&cell(d,x.id)!==cell(b,x.id)?"d-difference":""}">${esc(cell(p,x.id))}</td>`).join("")}</tr>`).join("")}</tbody></table></div></div>`;
   }
   function mount(root,{run,session,lang,ui,refresh}){
     const s=run.scenario,t=k=>tr(k,lang),x=session,local=x?.local,m=x?.metrics,editing=!!x?.ready,own=run.my_role==="head",pending=run.manual.status==="pending",visible=run.plans_visible;
@@ -43,7 +43,7 @@
     const btn=(action,key,enabled=true,cls="")=>`<button type="button" class="d-btn ${cls}" data-action="${action}" ${enabled?"":"disabled"}>${esc(t(key))}</button>`;
     const msg=x?.error?stateText(x.error,lang):x?.notice? t(x.notice):"";
     const base=ui.base==="B"?"B":"A";
-    const conditions=`<div class="d-conditions"><div><small>${esc(t("time"))}</small><strong>${C.capacity(s)} ${esc(t("hour"))}</strong></div><div><small>${esc(t("remaining"))}</small><strong>${s.budget} ${esc(t("units"))}</strong></div><div><small>${esc(t("assigned"))}</small><strong>${s.tasks.filter(t=>t.priority).length}</strong></div></div>`;
+    const conditions=`<div class="d-conditions"><div><small>${esc(t("reserve"))}</small><strong>${C.capacity(s)} ${esc(t("hour"))}</strong></div><div><small>${esc(t("remaining"))}</small><strong>${s.budget} ${esc(t("units"))}</strong></div><div><small>${esc(t("priority"))}</small><strong>${s.tasks.filter(t=>t.priority).length}</strong></div></div>`;
     const header=`<div class="row"><div><div class="eyebrow">S3.2</div><h2>${esc(t("manualTitle"))}</h2></div><span class="chip">${esc(t(run.mode))}</span></div><p class="muted">${esc(t(run.mode==="human_first"?"humanDesc":"standardDesc"))}</p>`;
     let body="";
     if(!own||!pending){
@@ -76,7 +76,7 @@
       root.innerHTML=body;
     }
     const selectTask=id=>{ui.task=id||null;refresh();if(id)root.querySelector('[data-action="select"][data-id="'+id+'"]')?.focus()};
-    const move=async(id,p,w)=>{if(!x?.ready||!id)return;ui.task=id;await x.move(id,p,w);root.querySelector('[data-action="select"][data-id="'+id+'"]')?.focus()};
+    const move=async(id,p,w)=>{if(!x?.ready||!id)return;ui.task=id;const moved=await x.move(id,p,w);if(moved&&p){ui.mobileStaff=p;ui.staff=p;ui.window=w;refresh()}const card=root.querySelector('[data-action="select"][data-id="'+id+'"]');if(card&&card.getClientRects().length)card.focus();else root.querySelector("#d-task-select")?.focus()};
     root.onclick=async e=>{
       const b=e.target.closest("[data-action]");if(!b||b.disabled)return;const a=b.dataset.action;
       if(a==="select"){selectTask(b.dataset.id);return}
