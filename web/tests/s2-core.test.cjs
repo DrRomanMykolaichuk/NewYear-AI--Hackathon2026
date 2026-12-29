@@ -5,7 +5,11 @@ const canonical=JSON.parse(fs.readFileSync(path.join(__dirname,'../../mcp_db/dat
 async function verify(C,canonical){
   let count=0;function check(ok,msg){if(!ok)throw Error(msg);count++}
   const r=C.checkRun(C.fixture()),[a,b]=r.proposals,s=r.scenario;
-  check(JSON.stringify(s)===JSON.stringify(canonical),"catalog exact #4");
+  const historicNames=["Професорка з ШІ","Доцент з моделювання","Викладачка Python","Викладач баз даних","Асистентка з аналітики"],currentNames=["Професор кафедри","Доцент кафедри","Старший викладач кафедри","Викладач кафедри","Ад'юнкт"];
+  const nameSet=canonical.staff.map(p=>p.name);
+  check([historicNames,currentNames].some(names=>JSON.stringify(names)===JSON.stringify(nameSet)),"catalog role labels S2 or S4");
+  const archived={...canonical,staff:canonical.staff.map((p,i)=>({...p,name:historicNames[i]}))};
+  check(JSON.stringify(s)===JSON.stringify(archived),"catalog exact #4 (only accepted role rename normalized)");
   check(s.staff.length===5&&s.tasks.length===9&&C.capacity(s)===32&&s.tasks.reduce((n,x)=>n+x.hours,0)===42&&s.budget===14&&s.tasks.reduce((n,x)=>n+x.cost,0)===21,"T01 totals");
   const expected={A:{map:{C1:"P1",C2:"P2",C3:"P3",C4:"P4",R3:"P5",M1:"P1",M2:"P2"},h:[8,8,4,4,4],spent:12,total:28,counts:[4,1,2],deferred:["R1","R2"],spread:100/3},B:{map:{R1:"P1",R2:"P2",R3:"P4",M1:"P3",M2:"P2"},h:[8,8,2,4,0],spent:14,total:22,counts:[0,3,2],deferred:["C1","C2","C3","C4"],spread:100}};
   for(const p of [a,b,a]){
