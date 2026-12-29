@@ -91,6 +91,7 @@ function createCore(){
       async create(id,mode="standard"){if(!ids.includes(id)||!modeOk(mode))throw fail("invalid_input",422);const r=checkRun(await request("/runs","POST",{scenario_id:id,mode}));valid(r.scenario.id===id&&r.mode===mode);return r},
       async me(){const me=await request("/me");valid(me&&roleOk(me.my_role));return me.my_role},
       async initial(id){const role=await this.me();if(id!==null){const run=await this.read(id);if(run.my_role!==role){const e=fail("forbidden",403);onDenied(e);throw e}return {role,run}}if(role!=="head")return {role,scenarios:[]};const raw=await request("/scenarios");const list=Array.isArray(raw)?raw:raw.scenarios;valid(Array.isArray(list)&&list.every(s=>typeof s?.id==="string"&&typeof s.title==="string"&&typeof s.event==="string"));return {role,scenarios:list}},
+      async analysis(r,weights){if(!r.plans_visible||!r.proposals.length)throw fail("manual_required",409);const url=path(r.run_id)+"/analysis";return weights===undefined?request(url):request(url+"/preview","POST",{weights})},
       async logout(){const result=await request("/logout","POST");if(result!==null)throw invalid();return true},
       async draft(r){editable(r);return checkDraft(r,await request(path(r.run_id)+"/manual"))},
       async preview(r,source,a){const b=input(r,source,a);return checkPreview(r,await request(path(r.run_id)+"/manual/preview","POST",b),b.assignments)},

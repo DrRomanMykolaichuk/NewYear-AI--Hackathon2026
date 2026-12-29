@@ -56,8 +56,8 @@
  }
  async function query(preview){
   if(!st||st.busy||!L.plans(run).length)return;const current=st,r=run,id=++epoch,w=Object.fromEntries(L.keys.map(k=>[k,current.weights[k]===""?NaN:Number(current.weights[k])]));
-  if(preview&&!L.validWeights(w)){current.message="invalid";render();return}
-  current.busy=true;current.message="";render();
+  if(preview&&!L.validWeights(w)){current.analysis=null;current.message="invalid";render();return}
+  current.busy=true;current.message="";current.analysis=null;render();
   try{const fn=preview?ctx.previewAnalysis:ctx.loadAnalysis;if(!fn)throw Error("pending");const raw=await(preview?fn(w):fn());if(id!==epoch||st!==current||run.revision!==r.revision)return;const a=L.acceptAnalysis(r,raw);current.analysis=a;current.weights={...a.weights};current.trial=preview}
   catch(e){if(id===epoch&&st===current)current.message=e.code==="invalid_weights"?"invalid":e.code==="invalid_analysis"||e.code==="stale_revision"?"stale":e.code==="analysis_schema"?"schema":"pending"}
   finally{if(id===epoch&&st===current){current.busy=false;render()}}
@@ -71,7 +71,7 @@
    if(a==="step")st.step=Number(b.dataset.id);else if(a==="next")st.step=Math.min(4,st.step+1);else if(a==="prev")st.step=Math.max(0,st.step-1);else if(a==="replay")st.replay=true;else if(a==="task")st.task=st.task===b.dataset.id?null:b.dataset.id;else if(a==="cell")st.cell=b.dataset.id;else if(a==="load"||a==="reset"){query(false);return}else if(a==="preview"){query(true);return}render()
   };
   root.onchange=e=>{const k=e.target.dataset.select;if(st&&["plan","base"].includes(k)&&L.plans(run).some(p=>p.plan_id===e.target.value)){st[k]=e.target.value;st.task=null;render()}};
-  root.oninput=e=>{const k=e.target.dataset.weight;if(st&&!st.busy&&L.keys.includes(k))st.weights[k]=e.target.value};render()
+  root.oninput=e=>{const k=e.target.dataset.weight;if(st&&!st.busy&&L.keys.includes(k)){st.weights[k]=e.target.value;st.analysis=null;root.querySelectorAll(".lab-score").forEach(x=>x.hidden=true)}};render()
  }
  globalThis.DecisionLab={mount,reset};
 })();
