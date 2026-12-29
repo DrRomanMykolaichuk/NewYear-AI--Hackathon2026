@@ -1,0 +1,99 @@
+"""PostgreSQL persistence for S2; plan validation is injected by the server."""
+import json
+from pathlib import Path
+from uuid import UUID, uuid4
+
+from psycopg.rows import dict_row
+from psycopg.types.json import Jsonb
+
+from .cluster import DATABASE
+
+ROOT = Path(__file__).resolve().parent
+
+
+class Store:
+    def __init__(self, pg):
+        self.pg = pg
+
+    def initialize(self):
+        scenario = json.loads((ROOT / "data/week-01.json").read_text(encoding="utf-8"))
+        with self.pg.connect(DATABASE) as conn:
+            conn.execute((ROOT / "sql/schema.sql").read_text(encoding="utf-8"))
+            sid = scenario["id"]
+            conn.execute("SELECT pg_advisory_xact_lock(170201)")
+            if conn.execute("SELECT 1 FROM scenarios WHERE id=%s", (sid,)).fetchone():
+                return
+            conn.execute("INSERT INTO scenarios VALUES (%s,%s,%s,%s)", (sid, scenario["title"], scenario["event"], scenario["budget"]))
+            for w in scenario["windows"]:
+                conn.execute("INSERT INTO windows VALUES (%s,%s)", (sid,w))
+            for pos, p in enumerate(scenario["staff"]):
+                conn.execute("INSERT INTO staff VALUES (%s,%s,%s,%s)", (sid,p["id"],p["name"],pos))
+                for w,h in p["capacity"].items():
+                    conn.execute("INSERT INTO capacity VALUES (%s,%s,%s,%s)", (sid,p["id"],int(w),h))
+            for pos,t in enumerate(scenario["tasks"]):
+                conn.execute("INSERT INTO tasks VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s)", (sid,t["id"],t["title"],t["area"],t["hours"],t["cost"],t["due"],t["priority"],pos))
+                for order,pid in enumerate(t["eligible"]):
+                    conn.execute("INSERT INTO eligibility VALUES (%s,%s,%s,%s)", (sid,t["id"],pid,order))
+
+    def list_scenarios(self):
+        with self.pg.connect(DATABASE, "reader") as conn, conn.cursor(row_factory=dict_row) as cur:
+            return cur.execute("SELECT id,title,event FROM scenarios ORDER BY id").fetchall()
+
+    @staticmethod
+    def _scenario(cur, sid):
+        s = cur.execute("SELECT id,title,event,budget FROM scenarios WHERE id=%s", (sid,)).fetchone()
+        if s is None:
+            return None
+        s["windows"] = [r["number"] for r in cur.execute("SELECT number FROM windows WHERE scenario_id=%s ORDER BY number", (sid,)).fetchall()]
+        s["staff"] = cur.execute("SELECT id,name FROM staff WHERE scenario_id=%s ORDER BY position", (sid,)).fetchall()
+        for p in s["staff"]:
+            p["capacity"] = {str(r["window"]):r["hours"] for r in cur.execute("SELECT window,hours FROM capacity WHERE scenario_id=%s AND staff_id=%s ORDER BY window", (sid,p["id"])).fetchall()}
+        s["tasks"] = cur.execute("SELECT id,title,area,hours,cost,due,priority FROM tasks WHERE scenario_id=%s ORDER BY position", (sid,)).fetchall()
+        for t in s["tasks"]:
+            t["eligible"] = [r["staff_id"] for r in cur.execute("SELECT staff_id FROM eligibility WHERE scenario_id=%s AND task_id=%s ORDER BY candidate_order", (sid,t["id"])).fetchall()]
+        return s
+
+    def get_scenario(self, sid):
+        with self.pg.connect(DATABASE, "reader") as conn, conn.cursor(row_factory=dict_row) as cur:
+            cur.execute("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ")
+            return self._scenario(cur, sid)
+
+    def create_run(self, sid, rules_version, proposals, actor_role, validate):
+        if actor_role != "head":
+            return {"ok":False,"error":"forbidden"}
+        with self.pg.connect(DATABASE) as conn, conn.cursor(row_factory=dict_row) as cur:
+            cur.execute("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ")
+            scenario = self._scenario(cur, sid)
+            if scenario is None:
+                return {"ok":False,"error":"not_found"}
+            error = validate(scenario, rules_version, proposals)
+            if error:
+                return {"ok":False,"error":error}
+            rid = uuid4()
+            negotiation = {"base_plan_id":None,"status":"explain_only" if sid=="week-01" else "ready","summary":"","accepted_count":0}
+            cur.execute("INSERT INTO runs (run_id,scenario_snapshot,rules_version) VALUES (%s,%s,%s)", (rid,Jsonb(scenario),rules_version))
+            for plan in proposals:
+                cur.execute("INSERT INTO plans VALUES (%s,%s,%s)", (rid,plan["plan_id"],Jsonb(plan)))
+            cur.execute("INSERT INTO dialogue (run_id,negotiation) VALUES (%s,%s)", (rid,Jsonb(negotiation)))
+            return {"ok":True,"run":self._run(cur,rid)}
+
+    @staticmethod
+    def _run(cur,rid):
+        row = cur.execute("SELECT run_id,revision,status,rules_version,scenario_snapshot AS scenario FROM runs WHERE run_id=%s", (rid,)).fetchone()
+        if row is None:
+            return None
+        row["run_id"] = str(row["run_id"])
+        row["proposals"] = [r["payload"] for r in cur.execute("SELECT payload FROM plans WHERE run_id=%s ORDER BY plan_id", (rid,)).fetchall()]
+        row["negotiation"] = cur.execute("SELECT negotiation FROM dialogue WHERE run_id=%s", (rid,)).fetchone()["negotiation"]
+        row["recommendations"] = []
+        row["result"] = None
+        return row
+
+    def get_run(self, run_id):
+        try:
+            rid = UUID(str(run_id))
+        except (ValueError, TypeError):
+            return None
+        with self.pg.connect(DATABASE, "reader") as conn, conn.cursor(row_factory=dict_row) as cur:
+            cur.execute("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ")
+            return self._run(cur,rid)
