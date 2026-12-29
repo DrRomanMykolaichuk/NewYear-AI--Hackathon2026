@@ -115,7 +115,13 @@ function render() {
 async function request(url, body) {
   const res = await fetch(url, {cache:"no-store", signal:AbortSignal.timeout(20000),
     ...(body ? {method:"POST", headers:{"Content-Type":"application/json"},body:JSON.stringify(body)} : {})});
+  if (res.status === 401 || res.status === 403) {
+    const reason = res.status === 401 ? "unauthenticated" : "forbidden";
+    clearPrivate(reason);
+    throw new Error(reason);
+  }
   const data = await res.json();
+  if (revoked) throw new Error("unauthenticated");
   if (!res.ok) throw new Error(data.detail);
   if (data.run_id !== runId) throw new Error("not_found");
   if (url !== path) {
@@ -125,6 +131,56 @@ async function request(url, body) {
   }
   return data;
 }
+// Вихід з дошки в іншій вкладці може завершити вже відкриту сесію.
+const main = document.querySelector("main");
+let accessCheck = 0, revoked = false;
+function clearPrivate(reason) {
+  revoked = true;
+  needsRead = true;
+  run = dialogue = pendingSend = null;
+  input.value = "";
+  recipient.replaceChildren();
+  for (const key of ["scenario", "revision", "provider", "thread", "offer", "base",
+                     "result", "resources", "hours", "late"]) id(key).replaceChildren();
+  for (const key of Object.keys(labels)) delete labels[key];
+  document.querySelector(".layout").hidden = true;
+  globalThis.MeetingRoomDesign?.mount(null, null);
+  id("notice").textContent = errors[reason] || "Сесію не підтверджено. Оновіть сторінку.";
+  if (reason === "unauthenticated") {
+    const link = node("a", "Увійти через GitHub");
+    link.href = "/auth/login?page=chat&run=" + encodeURIComponent(runId);
+    id("notice").append(" ", link);
+  }
+  main.hidden = false;
+}
+
+function conceal() {
+  ++accessCheck;
+  main.hidden = true;
+}
+
+async function recheck() {
+  if (document.hidden) return;
+  if (revoked) { main.hidden = false; return; }
+  const check = ++accessCheck;
+  main.hidden = true;
+  try {
+    const res = await fetch("/api/v2/me", {cache:"no-store", signal:AbortSignal.timeout(8000)});
+    const user = res.ok ? await res.json() : null;
+    if (check !== accessCheck || revoked) return;
+    if (res.status === 401) clearPrivate("unauthenticated");
+    else if (res.status === 403 || (res.ok && user?.my_role !== "head")) clearPrivate("forbidden");
+    else if (!res.ok) clearPrivate("unavailable");
+    else main.hidden = false;
+  } catch {
+    if (check === accessCheck && !revoked) clearPrivate("unavailable");
+  }
+}
+window.addEventListener("pagehide", conceal);
+window.addEventListener("pageshow", e => { if (e.persisted) recheck(); });
+document.addEventListener("visibilitychange", () => document.hidden ? conceal() : recheck());
+window.addEventListener("focus", recheck);
+
 function restore() {
   if (!pendingSend) return;
   const saved = dialogue.messages.find(m => m.author === "head" && m.turn_id === pendingSend.turn_id);
@@ -150,7 +206,7 @@ async function read() {
   render();
 }
 async function sync(send = false) {
-  if (busy || (send && id("send").disabled)) return;
+  if (revoked || busy || (send && id("send").disabled)) return;
   busy = true;
   controls();
   id("notice").textContent = send ? "Очікуємо відповіді…" : "";
@@ -165,21 +221,18 @@ async function sync(send = false) {
       render();
     } else await read();
   } catch (e) {
+    if (revoked) return;
     needsRead = true;
     id("notice").textContent = errors[e.message] || "Немає підтвердження. Натисніть «Оновити».";
     if (["forbidden", "unauthenticated", "manual_required", "not_found"].includes(e.message)) {
-      document.querySelector(".layout").hidden = true;
-      thread.replaceChildren();
-      input.value = "";
-      dialogue = run = pendingSend = null;
-      id("scenario").textContent = "";
+      clearPrivate(e.message);
     } else if (send) {
       try { await read(); } catch { needsRead = true; }
     }
   } finally {
     busy = false;
     controls();
-    if (send && !closed()) input.focus();
+    if (send && !revoked && !closed()) input.focus();
   }
 }
 id("refresh").onclick = () => sync();
