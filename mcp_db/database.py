@@ -7,6 +7,7 @@ from psycopg.rows import dict_row
 from psycopg.types.json import Jsonb
 
 from .cluster import DATABASE
+from .validators import InvalidPlan, manual_metrics, validate_manual_source
 
 ROOT = Path(__file__).resolve().parent
 
@@ -80,6 +81,7 @@ class Store:
             for plan in proposals:
                 cur.execute("INSERT INTO plans VALUES (%s,%s,%s)", (rid,plan["plan_id"],Jsonb(plan)))
             cur.execute("INSERT INTO dialogue (run_id,negotiation) VALUES (%s,%s)", (rid,Jsonb(negotiation)))
+            cur.execute("INSERT INTO manual_drafts (run_id) VALUES (%s)", (rid,))
             return {"ok":True,"run":self._run(cur,rid)}
 
     @staticmethod
@@ -102,3 +104,77 @@ class Store:
         with self.pg.connect(DATABASE, "reader") as conn, conn.cursor(row_factory=dict_row) as cur:
             cur.execute("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ")
             return self._run(cur,rid)
+
+
+    @staticmethod
+    def _manual_state(cur, run_id, actor_role, lock=False):
+        if actor_role != "head":
+            return None, "forbidden"
+        try:
+            rid = UUID(str(run_id))
+        except (ValueError, TypeError):
+            return None, "not_found"
+        query = """SELECT r.run_id, r.revision, r.status, r.mode,
+                          r.scenario_snapshot, d.draft_revision, d.source,
+                          d.assignments, d.fixed
+                   FROM runs r JOIN manual_drafts d USING (run_id)
+                   WHERE r.run_id=%s"""
+        if lock:
+            query += " FOR UPDATE OF r, d"
+        state = cur.execute(query, (rid,)).fetchone()
+        if state is None:
+            return None, "not_found"
+        if state["status"] != "open":
+            return None, "finished"
+        if state["fixed"]:
+            return None, "manual_fixed"
+        return state, None
+
+    @staticmethod
+    def _draft(state):
+        return {
+            "run_id": str(state["run_id"]),
+            "revision": state["revision"],
+            "draft_revision": state["draft_revision"],
+            "source": state["source"],
+            "assignments": state["assignments"],
+            "metrics": manual_metrics(state["scenario_snapshot"], state["assignments"]),
+        }
+
+    @staticmethod
+    def _check_versions(state, expected_revision, expected_draft_revision):
+        if any(type(v) is not int or v < 0 for v in (expected_revision, expected_draft_revision)):
+            return "invalid_input"
+        if state["revision"] != expected_revision:
+            return "stale_revision"
+        if state["draft_revision"] != expected_draft_revision:
+            return "stale_draft"
+        return None
+
+    def get_manual_draft(self, run_id, actor_role):
+        with self.pg.connect(DATABASE, "reader") as conn, conn.cursor(row_factory=dict_row) as cur:
+            state, error = self._manual_state(cur, run_id, actor_role)
+            if error:
+                return {"ok": False, "error": error}
+            return {"ok": True, "draft": self._draft(state)}
+
+    def save_manual_draft(self, run_id, actor_role, expected_revision,
+                          expected_draft_revision, source, assignments):
+        with self.pg.connect(DATABASE) as conn, conn.cursor(row_factory=dict_row) as cur:
+            state, error = self._manual_state(cur, run_id, actor_role, lock=True)
+            if not error:
+                error = self._check_versions(state, expected_revision, expected_draft_revision)
+            if not error:
+                error = validate_manual_source(state["mode"], source)
+            if error:
+                return {"ok": False, "error": error}
+            try:
+                manual_metrics(state["scenario_snapshot"], assignments)
+            except InvalidPlan as exc:
+                return {"ok": False, "error": str(exc)}
+            cur.execute("""UPDATE manual_drafts SET source=%s, assignments=%s,
+                           draft_revision=draft_revision+1 WHERE run_id=%s""",
+                        (source, Jsonb(assignments), state["run_id"]))
+            state.update(source=source, assignments=assignments,
+                         draft_revision=state["draft_revision"]+1)
+            return {"ok": True, "draft": self._draft(state)}
