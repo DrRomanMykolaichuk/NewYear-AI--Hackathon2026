@@ -64,9 +64,11 @@ class Store:
             cur.execute("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ")
             return self._scenario(cur, sid)
 
-    def create_run(self, sid, rules_version, proposals, actor_role, validate):
+    def create_run(self, sid, rules_version, proposals, actor_role, validate, mode="standard"):
         if actor_role != "head":
             return {"ok":False,"error":"forbidden"}
+        if mode not in ("standard", "human_first"):
+            return {"ok":False,"error":"invalid_input"}
         with self.pg.connect(DATABASE) as conn, conn.cursor(row_factory=dict_row) as cur:
             cur.execute("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ")
             scenario = self._scenario(cur, sid)
@@ -77,7 +79,7 @@ class Store:
                 return {"ok":False,"error":error}
             rid = uuid4()
             negotiation = {"base_plan_id":None,"status":"explain_only" if sid=="week-01" else "ready","summary":"","accepted_count":0}
-            cur.execute("INSERT INTO runs (run_id,scenario_snapshot,rules_version) VALUES (%s,%s,%s)", (rid,Jsonb(scenario),rules_version))
+            cur.execute("INSERT INTO runs (run_id,scenario_snapshot,rules_version,mode) VALUES (%s,%s,%s,%s)", (rid,Jsonb(scenario),rules_version,mode))
             for plan in proposals:
                 cur.execute("INSERT INTO plans VALUES (%s,%s,%s)", (rid,plan["plan_id"],Jsonb(plan)))
             cur.execute("INSERT INTO dialogue (run_id,negotiation) VALUES (%s,%s)", (rid,Jsonb(negotiation)))
@@ -86,12 +88,20 @@ class Store:
 
     @staticmethod
     def _run(cur,rid):
-        row = cur.execute("SELECT run_id,revision,status,rules_version,scenario_snapshot AS scenario FROM runs WHERE run_id=%s", (rid,)).fetchone()
+        row = cur.execute("SELECT run_id,revision,status,rules_version,mode,scenario_snapshot AS scenario FROM runs WHERE run_id=%s", (rid,)).fetchone()
         if row is None:
             return None
         row["run_id"] = str(row["run_id"])
-        row["proposals"] = [r["payload"] for r in cur.execute("SELECT payload FROM plans WHERE run_id=%s ORDER BY plan_id", (rid,)).fetchall()]
+        manual = cur.execute("SELECT fixed,source FROM manual_drafts WHERE run_id=%s", (rid,)).fetchone()
+        fixed = manual["fixed"]
+        row["manual"] = {"status": "fixed" if fixed else "pending", "source": manual["source"] if fixed else None}
+        row["plans_visible"] = row["mode"] == "standard" or fixed
+        row["proposals"] = []
+        if row["plans_visible"]:
+            row["proposals"] = [r["payload"] for r in cur.execute("SELECT payload FROM plans WHERE run_id=%s ORDER BY CASE plan_id WHEN 'A' THEN 1 WHEN 'B' THEN 2 WHEN 'D' THEN 3 ELSE 4 END", (rid,)).fetchall()]
         row["negotiation"] = cur.execute("SELECT negotiation FROM dialogue WHERE run_id=%s", (rid,)).fetchone()["negotiation"]
+        if not row["plans_visible"]:
+            row["negotiation"] = {"base_plan_id": None, "status": "explain_only" if row["scenario"]["id"] == "week-01" else "ready", "summary": "", "accepted_count": 0}
         row["recommendations"] = []
         row["result"] = None
         return row
