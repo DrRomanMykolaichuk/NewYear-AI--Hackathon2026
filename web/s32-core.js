@@ -42,6 +42,7 @@ function createCore(){
   }
   function checkRun(raw){
     valid(raw&&uuidOk(raw.run_id)&&integer(raw.revision)&&["open","approved"].includes(raw.status)&&roleOk(raw.my_role)&&Array.isArray(raw.proposals));
+    valid(Object.keys(raw).every(k=>["run_id","revision","status","rules_version","scenario","proposals","negotiation","recommendations","result","mode","plans_visible","manual","my_role","active_roles"].includes(k)));
     const s=checkScenario(raw.scenario),meta=["mode","plans_visible","manual"],present=meta.filter(k=>Object.hasOwn(raw,k));
     valid(present.length===0||present.length===3);
     const r=present.length?raw:{...raw,mode:"standard",plans_visible:true,manual:{status:"pending",source:null}};
@@ -58,11 +59,11 @@ function createCore(){
     return r;
   }
   function checkDraft(run,d){
-    valid(d&&uuidOk(d.run_id)&&d.run_id.toLowerCase()===run.run_id.toLowerCase()&&d.revision===run.revision&&integer(d.draft_revision)&&sourceOk(d.source)&&!(run.mode==="human_first"&&d.source!=="blank"));
+    valid(d&&Object.keys(d).every(k=>["run_id","revision","draft_revision","source","assignments","metrics"].includes(k))&&uuidOk(d.run_id)&&d.run_id.toLowerCase()===run.run_id.toLowerCase()&&d.revision===run.revision&&integer(d.draft_revision)&&sourceOk(d.source)&&!(run.mode==="human_first"&&d.source!=="blank"));
     const a=checkAssignments(run.scenario,d.assignments);checkMetrics(run.scenario,d.metrics,a);return {...d,assignments:a};
   }
   function checkPreview(run,p,a){
-    valid(p&&typeof p.can_finalize==="boolean"&&p.can_finalize===(a.length>0));checkMetrics(run.scenario,p.metrics,a);return p;
+    valid(p&&Object.keys(p).every(k=>["metrics","can_finalize"].includes(k))&&typeof p.can_finalize==="boolean"&&p.can_finalize===(a.length>0));checkMetrics(run.scenario,p.metrics,a);return p;
   }
   function api(fetcher){
     async function request(path,method="GET",body){
@@ -84,7 +85,7 @@ function createCore(){
       async draft(r){editable(r);return checkDraft(r,await request(path(r.run_id)+"/manual"))},
       async preview(r,source,a){const b=input(r,source,a);return checkPreview(r,await request(path(r.run_id)+"/manual/preview","POST",b),b.assignments)},
       async save(r,d,source,a){const b={...input(r,source,a),...versions(r,d)};const next=checkDraft(r,await request(path(r.run_id)+"/manual","PUT",b));valid(next.draft_revision===d.draft_revision+1&&next.source===b.source&&same(next.assignments,b.assignments));return next},
-      async finalize(r,d){editable(r);const next=checkRun(await request(path(r.run_id)+"/manual/finalize","POST",versions(r,d)));valid(next.run_id===r.run_id&&next.mode===r.mode&&same(next.scenario,r.scenario)&&next.revision===r.revision+1&&next.manual.status==="fixed"&&next.manual.source===d.source&&same(next.proposals.find(p=>p.plan_id==="D").assignments,d.assignments));return next}
+      async finalize(r,d){editable(r);const next=checkRun(await request(path(r.run_id)+"/manual/finalize","POST",versions(r,d)));valid(next.run_id===r.run_id&&next.my_role===r.my_role&&next.status==="open"&&(!r.plans_visible||same(next.proposals.slice(0,2),r.proposals))&&next.mode===r.mode&&same(next.scenario,r.scenario)&&next.revision===r.revision+1&&next.manual.status==="fixed"&&next.manual.source===d.source&&same(next.proposals.find(p=>p.plan_id==="D").assignments,d.assignments));return next}
     };
   }
   function monthInfo(year,month){

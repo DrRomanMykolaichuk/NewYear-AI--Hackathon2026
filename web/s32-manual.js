@@ -15,6 +15,14 @@ function createManual(C){
     if(t.cost>remaining)return {ok:false,code:"budget_exceeded",free:remaining,need:t.cost};
     return {ok:true,code:window>t.due?"late":"ontime",assignments:[...rest,{task_id:taskId,staff_id:staffId,window}]};
   }
+  // Advisory risk only, derived from current assignments and objective constraints.
+  // No plan search, auto-reallocation, deadline clock or server metric overrides.
+  function risk(s,a,t){
+    if(!t.priority)return false;
+    const current=a.find(x=>x.task_id===t.id);
+    if(current&&current.window<=t.due)return false;
+    return !t.eligible.some(id=>s.windows.some(w=>w<=t.due&&target(s,a,t.id,id,w).ok));
+  }
   class Session{
     constructor(run,api,changed=()=>{}){
       this.run=run;this.api=api;this.changed=changed;this.saved=null;this.local=null;this.metrics=null;this.canFinalize=false;this.history=[];this.busy=false;this.error=null;this.conflict=null;this.closed=false;this.epoch=0;this.notice="";
@@ -31,7 +39,7 @@ function createManual(C){
       if(this.busy||this.closed)return false;
       const epoch=++this.epoch;this.busy=true;this.error=null;this.emit();
       try{const value=await work();if(this.closed||epoch!==this.epoch)return false;return value}
-      catch(e){if(!this.closed&&epoch===this.epoch){this.error={code:e.code??"network",status:e.status,free:e.free,need:e.need};if(e.status===409||(write&&(!e.status||e.status>=500))){this.conflict={code:this.error.code,remote:null,remoteRun:null};this.notice="recovery"}}return false}
+      catch(e){if(!this.closed&&epoch===this.epoch){this.error={code:e.code??"network",status:e.status,free:e.free,need:e.need};if(e.status===403){this.local=null;this.saved=null;this.metrics=null;this.history=[];this.canFinalize=false;this.conflict={code:this.error.code,remote:null,remoteRun:null};this.notice="recovery"}else if(e.status===409||e.status===503||!e.status||e.status>=500){this.conflict={code:this.error.code,remote:null,remoteRun:null};this.notice="recovery"}}return false}
       finally{if(!this.closed&&epoch===this.epoch){this.busy=false;this.emit()}}
     }
     async load(){
@@ -81,6 +89,7 @@ function createManual(C){
           this.run=r;this.notice="remote_fixed";return true;
         }
         const d=await this.api.draft(r);if(this.closed)return false;
+        if(!this.local){this.run=r;this.adopt(d);this.conflict=null;this.notice="remote";return true}
         this.conflict={...this.conflict,remoteRun:r,remote:d};this.notice="review";return true;
       });
     }
@@ -97,7 +106,7 @@ function createManual(C){
     }
     discardTerminal(){if(!this.conflict?.terminal||this.busy)return;this.local=null;this.saved=null;this.metrics=null;this.conflict=null;this.history=[];this.emit()}
   }
-  return {target,Session};
+  return {target,risk,Session};
 }
 const ManualCore=createManual(typeof module!=="undefined"&&module.exports?require("./s32-core.js"):globalThis.DepartmentCore);
 if(typeof module!=="undefined"&&module.exports)module.exports=ManualCore;else globalThis.ManualCore=ManualCore;
