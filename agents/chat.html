@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="uk">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Переговори · Віртуальна кафедра</title>
+  <link rel="stylesheet" href="/chat/chat.css?run=__RUN__">
+  <script defer src="/chat/chat.js?run=__RUN__"></script>
+</head>
+<body data-run="__RUN__">
+  <header>
+    <div class="brand"><svg width="34" height="34" viewBox="0 0 36 36" aria-hidden="true">
+      <rect width="36" height="36" rx="10" fill="#235aa7"/>
+      <path d="M8 11h15v10H14l-5 4v-4H8ZM16 21v4h7l4 3v-3h1V15h-5" stroke="white" stroke-width="1.8" stroke-linejoin="round" fill="none"/>
+    </svg> Віртуальна кафедра</div>
+    <a href="/?run=__RUN__">← До дошки</a>
+  </header>
+  <main>
+    <section class="heading">
+      <div><p class="eyebrow">S4 · Кабінет завідувача</p>
+        <h1>Переговори</h1>
+        <p id="scenario">Відновлюємо розмову…</p>
+      </div>
+      <div class="meta"><span id="provider">Діалог за правилами</span>
+        <span id="revision"></span><small>Спроба __RUN__</small></div>
+    </section>
+    <div id="notice" role="status"></div>
+    <div class="layout">
+      <aside>
+        <section class="panel plan">
+          <p class="eyebrow" id="base">Основа переговорів</p>
+          <h2 id="result">Завантаження…</h2>
+          <p id="resources"></p>
+          <p id="late"></p>
+          <details>
+            <summary>Години команди</summary>
+            <div id="hours"></div>
+          </details>
+        </section>
+        <section class="panel" id="offer" aria-live="polite"></section>
+      </aside>
+      <section class="panel chat" aria-label="Приватний чат">
+        <div class="bar">
+          <h2>Розмова</h2>
+          <button type="button" id="refresh">Оновити</button>
+        </div>
+        <div id="thread" role="log" aria-label="Історія розмови" tabindex="0"></div>
+        <form id="compose">
+          <label for="recipient">Кому</label>
+          <select id="recipient"><option value="all">Усі співробітники</option></select>
+          <label class="sr" for="message">Текст повідомлення</label>
+          <textarea id="message" rows="2" maxlength="1000" required disabled
+                    placeholder="Напишіть запитання чи пропозицію…" aria-describedby="example"></textarea>
+          <div class="actions">
+            <small id="example">Enter — надіслати · Shift + Enter — новий рядок</small>
+            <button id="send" type="submit" disabled>Надіслати ↗</button>
+          </div>
+        </form>
+        <p id="closed" hidden>Переговори завершено. Історія доступна для читання.</p>
+      </section>
+    </div>
+  </main>
+</body>
+</html>

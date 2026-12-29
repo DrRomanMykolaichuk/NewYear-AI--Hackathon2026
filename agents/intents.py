@@ -1,0 +1,63 @@
+"""Обмежений український словник. Дії зі згодою вимагають цілої однозначної фрази."""
+
+import re
+from dataclasses import dataclass
+
+
+@dataclass(frozen=True)
+class Intent:
+    action: str
+    base: str | None = None
+    focus: str | None = None
+    person: str | None = None
+    offer_id: str | None = None
+
+
+DECISION = re.compile(
+    r"(?P<verb>погоджую|погоджуюся на|підтверджую|приймаю|схвалюю|відхиляю|відмовляюся від|скасовую)"
+    r"\s+(?:(?:обмін|угоду|пропозицію)\s+)?(?P<number>u[1-9]\d*)[.!]?"
+)
+BASE = re.compile(r"^(?:беремо|беру|обираю|обираємо|вибираю|починаємо з|працюймо з)"
+                  r"\s+(?:за основу |основу |основою )?(?:план[уом]* )?([abав])(?=[.!,: ]|$)")
+MOVE = re.compile(r"\b(?:переда\w*|переді\w*|передай\w*|доручи\w*|віддай\w*|замін\w*|признач\w*)\b")
+ASK = re.compile(r"альтернатив|варіант|запропону|як (?:можна )?(?:прискорити|встигнути|покращити)"
+                 r"|що (?:можна )?зробити|обмін|звільни|перенес|заміна|поліпш|як вирішити")
+FACT = re.compile(r"чому|поясн|навіщо|годин|навантаж|залиш|бюджет|строк|встиг|запізн|вільн"
+                  r"|можете|ситуаці|розподіл|статус|термін|вистач|допуск|готов|стан\b")
+
+
+def parse(text: str) -> Intent:
+    line = " ".join(text.casefold().split())
+    if re.fullmatch(r"(?:завершую|закінчую|завершити|завершуємо) (?:переговори|обговорення)[.!]?", line):
+        return Intent("close")
+    decision = DECISION.fullmatch(line)
+    if decision:
+        reject = decision["verb"] in ("відхиляю", "відмовляюся від", "скасовую")
+        return Intent("reject" if reject else "accept", offer_id=decision["number"].upper())
+    # Згадки номера, цитати, заперечення і складені фрази ніколи не є згодою.
+    if re.search(r"погодж|приймаю|відхиля|підтвердж|заверш|схвал|скасовую|відмовляюся", line):
+        return Intent("facts" if FACT.search(line) else "clarify")
+    choice = BASE.match(line)
+    base = None
+    if choice:
+        base = {"а": "A", "в": "B"}.get(choice[1], choice[1].upper())
+        line = line[choice.end():].lstrip(".,!: ")
+        if re.match(r"(?:чи|або|і|та|/|\?)", line):
+            return Intent("clarify")
+    tasks = re.findall(r"\b[a-z]\d+\b", line)
+    ids = [x.upper() for x in tasks if x[0] not in "pu"]
+    people = [x.upper() for x in tasks if x.startswith("p")]
+    focus = ids[0] if ids else None
+    if MOVE.search(line) and not re.search(r"\bне\s+(?:перед|замі|доруч|признач)", line):
+        if len(ids) != 1 or len(people) != 1 or re.search(r"\bвікн\w*", line):
+            return Intent("clarify", base)
+        return Intent("move", base, focus, people[0])
+    if ASK.search(line) and not re.search(r"чому|поясн|\bне\s+пропон|[«“\"]", line):
+        if len(ids) > 1 and "без затримки" not in line:
+            return Intent("clarify", base)
+        return Intent("suggest", base, focus)
+    if base and not line:
+        return Intent("base", base)
+    if FACT.search(line) or focus:
+        return Intent("facts", base, focus, people[0] if len(people) == 1 else None)
+    return Intent("clarify", base)

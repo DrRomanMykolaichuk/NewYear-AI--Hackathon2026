@@ -1,0 +1,186 @@
+"use strict";
+const id = name => document.getElementById(name);
+const runId = document.body.dataset.run;
+const path = "/api/v2/runs/" + runId;
+const input = id("message"), recipient = id("recipient"), thread = id("thread");
+let run, dialogue, pendingSend, busy = false, needsRead = true;
+const labels = {head:"Завідувач", coordinator:"Координатор", all:"Усі співробітники"};
+const closed = () => ["agreed", "no_agreement"].includes(dialogue?.negotiation.status);
+const errors = {
+  forbidden:"Чат доступний лише завідувачу.", unauthenticated:"Потрібен вхід.",
+  manual_required:"Спочатку зафіксуйте план D на дошці.", not_found:"Перевірте посилання на спробу.",
+  stale_revision:"Стан змінився. Перевірте чернетку перед надсиланням.",
+  invalid_input:"Перевірте одержувача й текст повідомлення.",
+  invalid_agreement:"Бракує згоди або порушено обмеження. Обмін не застосовано.",
+  duplicate_turn:"Цей номер ходу вже використано.", finished:"Діалог завершено."
+};
+function node(tag, text, cls = "") {
+  const el = document.createElement(tag);
+  el.textContent = text;
+  el.className = cls;
+  return el;
+}
+function controls() {
+  id("send").disabled = busy || needsRead || closed() || !input.value.trim();
+  id("refresh").disabled = busy;
+  input.disabled = recipient.disabled = busy || !dialogue || closed();
+  id("compose").hidden = closed();
+  id("closed").hidden = !closed();
+}
+function context() {
+  const {negotiation:n, pending, working_plan:plan} = dialogue;
+  const s = run.scenario, week = s.id === "week-01";
+  id("scenario").textContent = s.title;
+  id("revision").textContent = "Версія " + dialogue.revision;
+  if (recipient.options.length === 1) {
+    for (const p of s.staff) {
+      labels[p.id] = p.id + " · " + p.name;
+      recipient.add(new Option(labels[p.id], p.id));
+    }
+  }
+  const active = plan || (week ? run.proposals[0] : null);
+  id("base").textContent = week ? "Пояснення · приклад A" : n.base_plan_id ?
+    "Основа " + n.base_plan_id + " · погоджено " + n.accepted_count : "Початок переговорів";
+  id("result").textContent = active ?
+    "Вчасно " + active.metrics.priority_ontime + " із " + active.metrics.priority_total :
+    "Оберіть основу A або B";
+  const available = p => s.windows.map(w => p.capacity[w] - (active?.metrics.hours[p.id][w] || 0));
+  const free = s.staff.reduce((sum,p) => sum + available(p).reduce((x,y) => x+y,0),0);
+  id("resources").textContent = (active ? "Залишок" : "Усього") + " · " + free + " год · " +
+    (s.budget - (active?.metrics.spent || 0)) + " од. з " + s.budget;
+  id("late").textContent = active ? "Запізнення — " + (active.metrics.late.join(", ") || "немає") : "";
+  id("hours").replaceChildren(...s.staff.map(p => node("p", p.id + " · " +
+    available(p).map((v,i) => "вікно " + s.windows[i] + " — " + v + " год").join(", "))));
+  const card = id("offer");
+  card.classList.toggle("active", Boolean(pending));
+  card.replaceChildren();
+  if (pending) {
+    const code = pending.offer_id;
+    card.append(node("h2", "Обмін " + code + " · на розгляді"));
+    for (const a of pending.after) {
+      const b = pending.before.find(x => x.task_id === a.task_id);
+      const due = s.tasks.find(x => x.id === a.task_id).due;
+      card.append(node("p", a.task_id + "   " + b.staff_id + "·" + b.window + " → " +
+        a.staff_id + "·" + a.window + "   (строк " + due + ")", "change"));
+    }
+    const proposal = dialogue.messages.find(m => m.kind === "proposal" && m.offer_id === code);
+    if (proposal) card.append(node("p", proposal.text.split("Після обміну — ").at(-1)));
+    const missing = pending.required.filter(pid => !pending.consents.includes(pid));
+    card.append(node("p", "Погодили — " + (pending.consents.join(", ") || "ніхто")),
+      node("p", missing.length ? "Чекаємо на " + missing.join(", ") :
+        "Напишіть «Погоджую " + code + "» або «Відхиляю " + code + "»."));
+  } else if (closed()) {
+    card.append(node("h2", n.status === "agreed" ? "План C на дошці" : "Без угод"),
+      node("p", n.summary || "Розподіл залишився без змін."));
+  } else if (week) {
+    card.append(node("h2", "Контрольний тиждень"),node("p", "Попросіть P4 пояснити відмову від R3. Тут доступні лише пояснення."));
+  } else if (plan) {
+    const first = plan.metrics.late[0];
+    card.append(node("h2", "Наступна репліка"), node("p", first ?
+      "«Запропонуйте варіант для " + first + "»" : "Вчасних пріоритетних робіт більше не додати."),
+      node("p","Щоб закрити діалог, напишіть «Завершую переговори»."));
+  } else {
+    card.append(node("h2", "Порівняйте стратегії"));
+    for (const p of run.proposals.slice(0,2))
+      card.append(node("p", p.plan_id + " · " + p.title + " · вчасно " +
+        p.metrics.priority_ontime + "/" + p.metrics.priority_total));
+    card.append(node("p","Вибір у чаті не змінить опубліковані плани."));
+  }
+}
+function render() {
+  context();
+  thread.replaceChildren();
+  if (!dialogue.messages.length) {
+    const hint = run.scenario.id === "week-01" ? "P4, чому відмовилися від R3?" :
+      run.scenario.id === "grant-01" ? "Беремо за основу A. Чому грант не встигає?" :
+      "Обираю B. Як прискорити N1 без затримки S1?";
+    thread.append(node("h2","Почніть із запитання"), node("p","Наприклад, «" + hint + "»"));
+  }
+  for (const m of dialogue.messages) {
+    const row = node("article", "", m.author + " " + m.kind);
+    const to = m.author === "head" ? " → " + labels[m.recipient] : "";
+    row.append(node("small",m.seq + " · " + labels[m.author] + to),node("p",m.text));
+    thread.append(row);
+  }
+  thread.scrollTop = thread.scrollHeight;
+}
+async function request(url, body) {
+  const res = await fetch(url, {cache:"no-store", signal:AbortSignal.timeout(20000),
+    ...(body ? {method:"POST", headers:{"Content-Type":"application/json"},body:JSON.stringify(body)} : {})});
+  const data = await res.json();
+  if (!res.ok) throw new Error(data.detail);
+  if (data.run_id !== runId) throw new Error("not_found");
+  if (url !== path) {
+    const mode = res.headers.get("X-Chat-Provider");
+    id("provider").textContent = "Діалог за правилами" +
+      (mode === "groq" ? " · уточнення Groq" : mode === "ollama" ? " · уточнення Ollama" : "");
+  }
+  return data;
+}
+function restore() {
+  if (!pendingSend) return;
+  const saved = dialogue.messages.find(m => m.author === "head" && m.turn_id === pendingSend.turn_id);
+  if (saved && saved.text === pendingSend.text && saved.recipient === pendingSend.recipient) {
+    if (input.value.trim() === saved.text && recipient.value === saved.recipient) input.value = "";
+    pendingSend = null;
+    id("notice").textContent = "";
+  } else if (saved) {
+    pendingSend = null;
+    id("notice").textContent = errors.duplicate_turn;
+  } else {
+    id("notice").textContent ||= "Повідомлення не знайдено в журналі. Перевірте чернетку й надішліть її знову.";
+  }
+}
+async function read() {
+  const current = await request(path);
+  const chat = await request(path + "/chat");
+  if (current.revision !== chat.revision) throw new Error("stale_revision");
+  run = current;
+  dialogue = chat;
+  needsRead = false;
+  restore();
+  render();
+}
+async function sync(send = false) {
+  if (busy || (send && id("send").disabled)) return;
+  busy = true;
+  controls();
+  id("notice").textContent = send ? "Очікуємо відповіді…" : "";
+  try {
+    if (send) {
+      const text = input.value.trim();
+      if (pendingSend?.text !== text || pendingSend?.recipient !== recipient.value)
+        pendingSend = {turn_id:crypto.randomUUID(),recipient:recipient.value,text};
+      pendingSend.expected_revision = dialogue.revision;
+      dialogue = await request(path + "/chat/messages", pendingSend);
+      restore();
+      render();
+    } else await read();
+  } catch (e) {
+    needsRead = true;
+    id("notice").textContent = errors[e.message] || "Немає підтвердження. Натисніть «Оновити».";
+    if (["forbidden", "unauthenticated", "manual_required", "not_found"].includes(e.message)) {
+      document.querySelector(".layout").hidden = true;
+      thread.replaceChildren();
+      input.value = "";
+      dialogue = run = pendingSend = null;
+      id("scenario").textContent = "";
+    } else if (send) {
+      try { await read(); } catch { needsRead = true; }
+    }
+  } finally {
+    busy = false;
+    controls();
+    if (send && !closed()) input.focus();
+  }
+}
+id("refresh").onclick = () => sync();
+id("compose").onsubmit = e => { e.preventDefault(); sync(true); };
+input.oninput = controls;
+input.onkeydown = e => {
+  if (e.key === "Enter" && !e.shiftKey && !e.isComposing) {
+    e.preventDefault();
+    sync(true);
+  }
+};
+sync();
