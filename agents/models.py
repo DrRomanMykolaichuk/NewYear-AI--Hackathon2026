@@ -1,4 +1,4 @@
-"""Дані S3.1 на межі HTTP і MCP. Приватні поля не входять у відповідь."""
+"""Дані S3.2 на межі HTTP і MCP. Чернетка не входить у спільну відповідь."""
 
 from typing import Annotated, Literal
 from uuid import UUID
@@ -9,6 +9,8 @@ Number = Annotated[int, Field(strict=True, ge=0)]
 Name = Annotated[str, Field(min_length=1)]
 Area = Literal["teaching", "research", "mentoring"]
 PlanId = Literal["A", "B"]
+Mode = Literal["standard", "human_first"]
+ManualSource = Literal["blank", "A", "B"]
 Role = Literal["head", "education", "research"]
 RULES_VERSION = 2
 MCP_RULES_VERSION = f"{RULES_VERSION}.0"
@@ -26,9 +28,13 @@ class Model(BaseModel):
     model_config = ConfigDict(strict=True)
 
 
-class CreateRun(Model):
+class Input(Model):
     model_config = ConfigDict(extra="forbid")
+
+
+class CreateRun(Input):
     scenario_id: Name
+    mode: Mode = "standard"
 
 
 class CatalogItem(Model):
@@ -82,8 +88,7 @@ class Scenario(CatalogItem):
         return self
 
 
-class Assignment(Model):
-    model_config = ConfigDict(extra="forbid")
+class Assignment(Input):
     task_id: Name
     staff_id: Name
     window: Number
@@ -113,7 +118,7 @@ class Metrics(Model):
 
 
 class Plan(Model):
-    plan_id: PlanId
+    plan_id: Literal["A", "B", "D"]
     title: Name
     reason: Name
     assignments: list[Assignment] = Field(min_length=1)
@@ -128,6 +133,39 @@ class Negotiation(Model):
     accepted_count: Number
 
 
+class ManualState(Model):
+    status: Literal["pending", "fixed"]
+    source: ManualSource | None
+
+
+class ManualInput(Input):
+    source: ManualSource
+    assignments: list[Assignment]
+
+
+class Versions(Input):
+    expected_revision: Number
+    expected_draft_revision: Number
+
+
+class SaveDraft(ManualInput, Versions):
+    pass
+
+
+class Preview(Model):
+    metrics: Metrics
+    can_finalize: bool
+
+
+class Draft(Model):
+    run_id: UUID = Field(strict=False)
+    revision: Number
+    draft_revision: Number
+    source: ManualSource
+    assignments: list[Assignment]
+    metrics: Metrics
+
+
 class Run(Model):
     run_id: UUID = Field(strict=False)
     revision: Number
@@ -138,6 +176,9 @@ class Run(Model):
     negotiation: Negotiation
     recommendations: list[dict] = Field(max_length=0)
     result: None
+    mode: Mode = "standard"
+    plans_visible: bool = True
+    manual: ManualState = Field(default_factory=lambda: ManualState(status="pending", source=None))
 
     @field_validator("rules_version", mode="before")
     @classmethod
@@ -146,13 +187,27 @@ class Run(Model):
         return RULES_VERSION if value == MCP_RULES_VERSION else value
 
     @model_validator(mode="after")
-    def validate_initial_state(self):
-        if self.revision != 0 or self.rules_version != RULES_VERSION:
-            raise ValueError("Unexpected initial revision or rules")
-        if [p.plan_id for p in self.proposals] != ["A", "B"]:
-            raise ValueError("Expected A and B")
+    def validate_public_state(self):
+        # Лише старий знімок S2/S3.1 може не мати всіх трьох полів одночасно.
+        fields = {"mode", "plans_visible", "manual"}
+        if self.model_fields_set & fields and not fields <= self.model_fields_set:
+            raise ValueError("Incomplete visibility metadata")
+        fixed = self.manual.status == "fixed"
+        visible = self.mode == "standard" or fixed
+        if self.rules_version != RULES_VERSION or (fixed and self.revision == 0):
+            raise ValueError("Unexpected revision or rules")
+        if self.plans_visible != visible or fixed != (self.manual.source is not None):
+            raise ValueError("Inconsistent publication state")
+        if self.mode == "human_first" and self.manual.source not in (None, "blank"):
+            raise ValueError("Unexpected manual source")
+        ids = ["A", "B"] if visible else []
+        if fixed:
+            ids.append("D")
+        if [p.plan_id for p in self.proposals] != ids:
+            raise ValueError("Unexpected public plans")
         expected = "explain_only" if self.scenario.id == "week-01" else "ready"
-        if self.negotiation.status != expected:
+        n = self.negotiation
+        if n.status != expected or n.base_plan_id is not None or n.summary or n.accepted_count:
             raise ValueError("Unexpected initial negotiation state")
         return self
 
