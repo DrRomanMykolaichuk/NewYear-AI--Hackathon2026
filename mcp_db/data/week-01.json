@@ -1,0 +1,165 @@
+{
+  "id": "week-01",
+  "title": "Контрольний тиждень",
+  "event": "Потрібно виконати навчальні, наукові та консультаційні завдання за обмежених ресурсів.",
+  "budget": 14,
+  "windows": [
+    1
+  ],
+  "staff": [
+    {
+      "id": "P1",
+      "name": "Професорка з ШІ",
+      "capacity": {
+        "1": 8
+      }
+    },
+    {
+      "id": "P2",
+      "name": "Доцент з моделювання",
+      "capacity": {
+        "1": 8
+      }
+    },
+    {
+      "id": "P3",
+      "name": "Викладачка Python",
+      "capacity": {
+        "1": 6
+      }
+    },
+    {
+      "id": "P4",
+      "name": "Викладач баз даних",
+      "capacity": {
+        "1": 6
+      }
+    },
+    {
+      "id": "P5",
+      "name": "Асистентка з аналітики",
+      "capacity": {
+        "1": 4
+      }
+    }
+  ],
+  "tasks": [
+    {
+      "id": "C1",
+      "title": "Оновити курс з основ ШІ",
+      "area": "teaching",
+      "hours": 6,
+      "cost": 2,
+      "eligible": [
+        "P1",
+        "P3"
+      ],
+      "due": 1,
+      "priority": true
+    },
+    {
+      "id": "C2",
+      "title": "Оновити курс з моделювання",
+      "area": "teaching",
+      "hours": 6,
+      "cost": 2,
+      "eligible": [
+        "P2",
+        "P4"
+      ],
+      "due": 1,
+      "priority": true
+    },
+    {
+      "id": "C3",
+      "title": "Підготувати практикум Python",
+      "area": "teaching",
+      "hours": 4,
+      "cost": 2,
+      "eligible": [
+        "P3",
+        "P4"
+      ],
+      "due": 1,
+      "priority": true
+    },
+    {
+      "id": "C4",
+      "title": "Підготувати лабораторну з SQL",
+      "area": "teaching",
+      "hours": 4,
+      "cost": 1,
+      "eligible": [
+        "P4",
+        "P5"
+      ],
+      "due": 1,
+      "priority": true
+    },
+    {
+      "id": "R1",
+      "title": "Провести дослід із навчанням з підкріпленням",
+      "area": "research",
+      "hours": 8,
+      "cost": 5,
+      "eligible": [
+        "P1",
+        "P2"
+      ],
+      "due": 1,
+      "priority": true
+    },
+    {
+      "id": "R2",
+      "title": "Побудувати модель навантаження",
+      "area": "research",
+      "hours": 6,
+      "cost": 4,
+      "eligible": [
+        "P2",
+        "P3"
+      ],
+      "due": 1,
+      "priority": true
+    },
+    {
+      "id": "R3",
+      "title": "Проаналізувати набір даних",
+      "area": "research",
+      "hours": 4,
+      "cost": 3,
+      "eligible": [
+        "P4",
+        "P5"
+      ],
+      "due": 1,
+      "priority": true
+    },
+    {
+      "id": "M1",
+      "title": "Проконсультувати аспіранта А",
+      "area": "mentoring",
+      "hours": 2,
+      "cost": 1,
+      "eligible": [
+        "P1",
+        "P3"
+      ],
+      "due": 1,
+      "priority": true
+    },
+    {
+      "id": "M2",
+      "title": "Проконсультувати аспірантку Б",
+      "area": "mentoring",
+      "hours": 2,
+      "cost": 1,
+      "eligible": [
+        "P2",
+        "P5"
+      ],
+      "due": 1,
+      "priority": true
+    }
+  ]
+}
