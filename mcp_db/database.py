@@ -275,7 +275,7 @@ class Store:
 
     def append_turn(self, run_id, expected_revision, actor_role, turn_id,
                     input, replies, dialogue_state, candidate):
-        """Persist a validated turn; agreement validation is added separately."""
+        """Persist a validated turn and publish C only on verified closure."""
         with self.pg.connect(DATABASE) as conn, conn.cursor(row_factory=dict_row) as cur:
             state, error = self._dialogue_access(cur, run_id, actor_role, lock=True)
             if error:
@@ -301,12 +301,6 @@ class Store:
                 return {"ok": False, "error": "invalid_input"}
             if expected_revision != state["revision"]:
                 return {"ok": False, "error": "stale_revision"}
-            # Fail closed until the structured agreement validator is installed.
-            if candidate is not None or dialogue_state != {
-                "negotiation": state["negotiation"],
-                "working_plan": state["working_plan"], "pending": state["pending"]
-            }:
-                return {"ok": False, "error": "invalid_agreement"}
             if not isinstance(replies, list) or not replies:
                 return {"ok": False, "error": "invalid_input"}
             seq = cur.execute("SELECT coalesce(max(seq),0) AS last FROM messages WHERE run_id=%s",
@@ -320,15 +314,31 @@ class Store:
                     return {"ok": False, "error": "invalid_input"}
                 if reply["recipient"] not in ("all","head","P1","P2","P3","P4","P5"):
                     return {"ok": False, "error": "invalid_input"}
-                if reply["kind"] not in ("answer","clarify","reject") or reply["offer_id"] is not None:
+                if reply["kind"] not in ("answer","clarify","reject","proposal","counter","accept","agreement","close") or (reply["offer_id"] is not None and not isinstance(reply["offer_id"], str)):
                     return {"ok": False, "error": "invalid_agreement"}
                 if not isinstance(reply["text"], str) or not reply["text"].strip():
                     return {"ok": False, "error": "invalid_input"}
                 events.append(reply)
+            from .negotiation import validate_transition
+            history = self._dialogue_view(cur, state)["messages"]
+            base_plans = {r["plan_id"]: r["payload"] for r in cur.execute(
+                "SELECT plan_id,payload FROM plans WHERE run_id=%s AND plan_id IN ('A','B')",
+                (rid,)).fetchall()}
+            error = validate_transition(state, dialogue_state, candidate, base_plans, history, events, seq)
+            if error:
+                return {"ok": False, "error": error}
+            if candidate is not None:
+                cur.execute("INSERT INTO plans (run_id,plan_id,payload) VALUES (%s,'C',%s)",
+                            (rid,Jsonb(candidate)))
+            cur.execute("UPDATE dialogue SET negotiation=%s,working_plan=%s,pending=%s WHERE run_id=%s",
+                        (Jsonb(dialogue_state["negotiation"]),
+                         Jsonb(dialogue_state["working_plan"]) if dialogue_state["working_plan"] is not None else None,
+                         Jsonb(dialogue_state["pending"]) if dialogue_state["pending"] is not None else None,rid))
+            state.update({k:dialogue_state[k] for k in ("negotiation","working_plan","pending")})
             revision = state["revision"] + 1
             cur.execute("""INSERT INTO turns (run_id,turn_id,revision,input,dialogue_state,candidate)
-                           VALUES (%s,%s,%s,%s,%s,NULL)""",
-                        (rid,turn_id,revision,Jsonb(input),Jsonb(dialogue_state)))
+                           VALUES (%s,%s,%s,%s,%s,%s)""",
+                        (rid,turn_id,revision,Jsonb(input),Jsonb(dialogue_state),Jsonb(candidate) if candidate is not None else None))
             for offset, event in enumerate(events, 1):
                 cur.execute("""INSERT INTO messages
                     (run_id,seq,turn_id,author,recipient,text,created_at,kind,offer_id)
