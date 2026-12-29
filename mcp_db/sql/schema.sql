@@ -119,3 +119,36 @@ CREATE TABLE IF NOT EXISTS messages (
     FOREIGN KEY (run_id, turn_id) REFERENCES turns(run_id, turn_id)
 );
 -- The application exposes this journal only through authorized dialogue tools.
+
+-- S5: persistence for role-scoped recommendations and final decisions.
+CREATE TABLE IF NOT EXISTS recommendations (
+    run_id uuid NOT NULL REFERENCES runs(run_id),
+    role text NOT NULL CHECK (role IN ('education','research')),
+    plan_id text NOT NULL,
+    reason text NOT NULL CHECK (reason = btrim(reason) AND char_length(reason) BETWEEN 1 AND 300),
+    updated_at timestamptz NOT NULL DEFAULT now(),
+    PRIMARY KEY (run_id, role),
+    FOREIGN KEY (run_id, plan_id) REFERENCES plans(run_id, plan_id)
+);
+CREATE TABLE IF NOT EXISTS recommendation_history (
+    run_id uuid NOT NULL REFERENCES runs(run_id),
+    revision integer NOT NULL CHECK (revision > 0),
+    role text NOT NULL CHECK (role IN ('education','research')),
+    plan_id text NOT NULL,
+    reason text NOT NULL CHECK (reason = btrim(reason) AND char_length(reason) BETWEEN 1 AND 300),
+    updated_at timestamptz NOT NULL DEFAULT now(),
+    PRIMARY KEY (run_id, revision),
+    FOREIGN KEY (run_id, plan_id) REFERENCES plans(run_id, plan_id)
+);
+CREATE TABLE IF NOT EXISTS decisions (
+    run_id uuid PRIMARY KEY REFERENCES runs(run_id),
+    revision integer NOT NULL CHECK (revision > 0),
+    plan_id text NOT NULL,
+    reason text NOT NULL CHECK (reason = btrim(reason) AND char_length(reason) BETWEEN 1 AND 300),
+    approved_by text NOT NULL CHECK (approved_by = 'head'),
+    approved_at timestamptz NOT NULL DEFAULT now(),
+    metrics jsonb NOT NULL CHECK (jsonb_typeof(metrics) = 'object'),
+    FOREIGN KEY (run_id, plan_id) REFERENCES plans(run_id, plan_id)
+);
+-- Application transactions must enforce authenticated coordinator role,
+-- visibility, open status and expected revision before any write.
