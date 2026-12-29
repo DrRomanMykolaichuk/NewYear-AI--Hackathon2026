@@ -1,227 +1,1188 @@
 <!doctype html>
-<html lang="uk"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Віртуальна кафедра — S2</title><style>
+<html lang="uk"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Віртуальна кафедра — S3.1</title><style>
 :root{--bg:#edf2f6;--panel:#fff;--ink:#24364d;--muted:#52667b;--line:#cdd8e3;--blue:#275fb6;--purple:#7952a1;--green:#207656;--amber:#925019;--soft:#e4eaf1}*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.45 system-ui,-apple-system,'Segoe UI',sans-serif}h1,h2,h3,p{margin:0}h1{font-size:25px;letter-spacing:-.7px}h2{font-size:18px;letter-spacing:-.2px}h3{font-size:14px}small,.muted{color:var(--muted);font-size:12px}button{font:inherit;cursor:pointer;color:inherit}button:focus-visible{outline:3px solid var(--blue);outline-offset:3px}button:disabled{cursor:default}main{max-width:1440px;margin:auto;padding:22px 26px 30px}.top,.row{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}.brand{display:flex;align-items:center;gap:12px}.logo{display:grid;place-items:center;width:46px;height:46px;background:var(--blue);color:white;border-radius:11px;font-size:25px;font-weight:800;flex:none}.eyebrow{font-size:11px;font-weight:750;letter-spacing:1px;text-transform:uppercase;color:var(--muted)}.chip{border:1px solid var(--line);padding:5px 9px;border-radius:99px;font-size:11px;font-weight:700;display:inline-block;background:#fff}.mock{background:#fff4e5;color:var(--amber);border-color:#e4c798}.top{margin-bottom:16px}.context{background:#dce7f5;border:1px solid #c5d6eb;padding:15px 18px;border-radius:12px;display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:12px}.context h2{margin:4px 0}.panel,.metric,.plan,.person{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:14px}.metrics{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin-bottom:14px}.metric strong{display:block;font-size:26px;line-height:1.25;letter-spacing:-.8px;margin:4px 0;font-variant-numeric:tabular-nums}.section-title{margin:17px 0 8px}.plans{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}.plan{text-align:left;display:block;width:100%;border:2px solid transparent;box-shadow:0 0 0 1px var(--line)}.plan[aria-pressed=true]{border-color:var(--blue);background:#f5f9ff;box-shadow:none}.plan .name{font-weight:750;font-size:16px}.plan .sel{color:var(--blue);font-size:11px;font-weight:750}.plan-stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px;margin-top:10px}.plan-stats span{font-size:11px;color:var(--muted);display:block}.plan-stats b{display:block;font-size:20px;font-variant-numeric:tabular-nums}.plan .cost{margin-top:9px;color:var(--muted);font-size:12px}.board{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}.lane{min-width:0;background:var(--soft);border:1px solid var(--line);padding:11px;border-radius:11px}.lane-header{margin:0 0 9px}.task{background:#fff;border:1px solid var(--line);border-left:3px solid var(--category);padding:10px 11px;margin-top:7px;border-radius:8px}.task.deferred{background:#fff7ed;border-left-color:#b57435}.task h3{margin:5px 0 4px;font-size:13px}.task .status{color:var(--green);font-weight:700;font-size:11px}.task.deferred .status{color:var(--amber)}.task .why{color:var(--amber);margin-top:5px;font-size:11px}.team{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px}.person{padding:10px}.person b{font-size:12px}.person h3{min-height:40px;margin:4px 0;font-size:13px}.person .assignment{font-size:11px;color:var(--muted);min-height:20px}.person strong{font-size:19px;display:block;margin-top:5px;font-variant-numeric:tabular-nums}.bar{height:7px;border-radius:8px;overflow:hidden;background:#e3eaf2;margin:6px 0}.bar i{display:block;height:100%;background:var(--blue);border-radius:8px}.bottom{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:14px}.bottom p{margin:7px 0}.placeholder{border:1px dashed #b5c5d7;background:#f7f9fc;border-radius:8px;padding:10px;margin-top:9px}.chat{padding:8px 12px;border:1px solid var(--line);border-radius:7px;background:var(--soft);font-weight:650}.footer{margin-top:12px;font-size:11px;color:var(--muted)}.summary{font-weight:650;color:var(--ink)}.reason{color:var(--amber)}@media(max-width:760px){main{padding:14px}.top{align-items:flex-start}.metrics{grid-template-columns:repeat(2,minmax(0,1fr))}.plans,.board,.bottom{grid-template-columns:1fr}.team{grid-template-columns:repeat(2,minmax(0,1fr))}.person h3{min-height:0}.context{padding:13px}h1{font-size:22px}.plan-stats{gap:4px}.section-title{margin-top:14px}}@media(max-width:360px){.team{grid-template-columns:1fr}}@media(prefers-reduced-motion:reduce){*{scroll-behavior:auto!important}}
 
-[hidden]{display:none!important}.top-actions{display:flex;align-items:center;flex-wrap:wrap;gap:8px}.lang{display:inline-flex;border:1px solid var(--line);border-radius:8px;background:white;padding:3px}.lang button{border:0;background:none;border-radius:5px;padding:6px 10px;font-weight:700}.lang button[aria-pressed=true]{color:white;background:var(--blue)}.mode-link{font-size:12px;color:var(--blue);text-decoration:none;font-weight:700}.primary,select{border:1px solid var(--line);border-radius:8px;background:white;padding:9px 12px;font:inherit;color:inherit;max-width:100%}.primary{background:var(--blue);color:white;border-color:var(--blue);font-weight:700}.primary:disabled{opacity:.5}.gate-body{display:flex;align-items:center;flex-wrap:wrap;gap:12px;margin-top:10px}.calendar-layout{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:16px}.calendar-controls{display:flex;gap:8px;flex-wrap:wrap;margin:13px 0}.calendar-controls label{display:grid;gap:3px;flex:1;min-width:100px}.calendar-grid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px;text-align:center}.weekday{padding:6px 0;font-size:11px;color:var(--muted);font-weight:700}.date{position:relative;min-width:0;min-height:37px;border:1px solid var(--line);border-radius:7px;background:#fff;font-size:13px}.date.has-duty{background:#e6effb}.date i{display:block;width:5px;height:5px;background:var(--blue);border-radius:50%;margin:1px auto}.date[aria-pressed=true]{border:2px solid var(--blue);font-weight:800;color:var(--blue)}.day-detail{margin-top:12px;padding:10px;border-radius:8px;background:#edf3f9}.roster-row{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:10px 0;border-bottom:1px solid var(--line);font-size:12px}.roster-row small{display:block}.roster-row.active{background:#eaf1fc}.roster-row>span{text-align:right;max-width:55%;font-weight:650}.window{display:block}.context,.plan,.person,.task{overflow-wrap:anywhere}.panel{min-width:0}.footer{line-height:1.5}.sublabel{margin-top:7px}.demo-note{color:var(--amber)}@media(max-width:760px){.calendar-layout{grid-template-columns:1fr}.calendar-grid{gap:3px}.top-actions{justify-content:flex-start}.roster-row{align-items:flex-start}.gate-body>*{max-width:100%}.context{overflow-wrap:anywhere}}</style></head>
+[hidden]{display:none!important}.top-actions{display:flex;align-items:center;flex-wrap:wrap;gap:8px}.lang{display:inline-flex;border:1px solid var(--line);border-radius:8px;background:white;padding:3px}.lang button{border:0;background:none;border-radius:5px;padding:6px 10px;font-weight:700}.lang button[aria-pressed=true]{color:white;background:var(--blue)}.mode-link{font-size:12px;color:var(--blue);text-decoration:none;font-weight:700}.primary,select{border:1px solid var(--line);border-radius:8px;background:white;padding:9px 12px;font:inherit;color:inherit;max-width:100%}.primary{background:var(--blue);color:white;border-color:var(--blue);font-weight:700}.primary:disabled{opacity:.5}.gate-body{display:flex;align-items:center;flex-wrap:wrap;gap:12px;margin-top:10px}.calendar-layout{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:16px}.calendar-controls{display:flex;gap:8px;flex-wrap:wrap;margin:13px 0}.calendar-controls label{display:grid;gap:3px;flex:1;min-width:100px}.calendar-grid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px;text-align:center}.weekday{padding:6px 0;font-size:11px;color:var(--muted);font-weight:700}.date{position:relative;min-width:0;min-height:37px;border:1px solid var(--line);border-radius:7px;background:#fff;font-size:13px}.date.has-duty{background:#e6effb}.date i{display:block;width:5px;height:5px;background:var(--blue);border-radius:50%;margin:1px auto}.date[aria-pressed=true]{border:2px solid var(--blue);font-weight:800;color:var(--blue)}.day-detail{margin-top:12px;padding:10px;border-radius:8px;background:#edf3f9}.roster-row{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:10px 0;border-bottom:1px solid var(--line);font-size:12px}.roster-row small{display:block}.roster-row.active{background:#eaf1fc}.roster-row>span{text-align:right;max-width:55%;font-weight:650}.window{display:block}.context,.plan,.person,.task{overflow-wrap:anywhere}.panel{min-width:0}.footer{line-height:1.5}.sublabel{margin-top:7px}.demo-note{color:var(--amber)}@media(max-width:760px){.calendar-layout{grid-template-columns:1fr}.calendar-grid{gap:3px}.top-actions{justify-content:flex-start}.roster-row{align-items:flex-start}.gate-body>*{max-width:100%}.context{overflow-wrap:anywhere}}
+/* S3.1: accessible, responsive academic workspace */
+main{max-width:1560px}.workspace{display:grid;grid-template-columns:184px minmax(0,1fr);gap:18px;align-items:start}.workspace>div{min-width:0}.side-nav{position:sticky;top:12px;background:#fff;border:1px solid var(--line);border-radius:12px;padding:12px;display:grid;gap:5px}.side-nav a{font-size:13px;text-decoration:none;color:var(--ink);padding:9px 10px;border-radius:6px;border-left:3px solid transparent;overflow-wrap:anywhere}.side-nav a:hover,.side-nav a:focus-visible{background:#e8effa;border-left-color:var(--blue)}a:focus-visible,select:focus-visible{outline:3px solid var(--blue);outline-offset:2px}.catalog-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;width:100%}.catalog-card{background:white;border:1px solid var(--line);border-radius:9px;padding:12px;min-width:0;text-align:left}.catalog-card[aria-pressed=true]{border:2px solid var(--blue);background:#f5f9ff}.catalog-card strong,.catalog-card span{display:block;margin-top:6px}.catalog-card span{color:var(--muted);font-size:12px}.demo-picker{margin-bottom:12px;display:flex;gap:12px;align-items:center;flex-wrap:wrap}.demo-picker select{flex:1;min-width:0}.demo-picker small{width:100%}.plan-groups{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}.plan-groups span{font-size:12px;border:1px solid var(--line);border-radius:5px;padding:3px 5px}.good{color:var(--green)}.warn{color:var(--amber)}.section-block{scroll-margin-top:14px;margin:14px 0}.group-metrics{display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:8px;margin:10px 0}.group-metrics .metric{min-width:0}.comparison{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}.chart-card{border:1px solid var(--line);padding:10px;border-radius:8px;background:#fff;min-width:0}.chart-row{margin-top:9px}.chart-row b{font-size:12px}.bar-b i{background:var(--purple)}.task.late{background:#fff9de;border-left-color:#b68611}.task.late .status{color:#785909}.task.deferred{border-left-color:#ad5d44;background:#fff1eb}.task.deferred .status{color:#8f442d}.task-priority{display:block;font-size:10px;font-weight:700;color:var(--blue);margin:3px 0}.task-priority.optional{color:var(--muted);font-weight:500}.timeline-grid{display:grid;gap:7px;margin-top:10px}.time-row{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.35fr);gap:8px;align-items:stretch}.time-label{padding:5px 0}.time-label small{display:block}.time-label strong{font-size:12px;overflow-wrap:anywhere}.time-slots{display:grid;grid-template-columns:repeat(var(--windows),minmax(0,1fr));gap:5px}.time-slot{border:1px solid var(--line);border-radius:6px;padding:6px;min-width:0;background:#f7f9fc;display:grid;gap:2px}.time-slot.ontime{background:#e3f4ea;border-color:#a6cdb7}.time-slot.late{background:#fff1c4;border-color:#d5ba66}.time-slot b{font-size:12px}.deadline-marker{font-size:10px;font-weight:750;color:var(--amber)}.matrix-table{border-collapse:collapse;width:100%;table-layout:fixed;text-align:center;font-size:13px;margin-top:10px}.matrix-table th,.matrix-table td{border:1px solid var(--line);padding:8px 3px}.matrix-table th{background:#f4f6fa}.matrix-table td.matrix-yes{color:var(--green)}.matrix-table td.matrix-assigned{background:#dcecfb;color:#174f99;font-weight:750}.matrix-no{color:#718092}.board .lane{min-width:0}.team .person{min-width:0}.window{background:#edf2f6;padding:4px;border-radius:4px;margin-top:4px}.mode-link{overflow-wrap:anywhere}
+@media(max-width:1100px){.comparison{grid-template-columns:repeat(2,minmax(0,1fr))}.team{grid-template-columns:repeat(3,minmax(0,1fr))}.catalog-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:760px){.workspace{display:block}.side-nav{position:static;display:flex;flex-wrap:wrap;margin-bottom:12px;gap:4px;padding:7px}.side-nav a{font-size:12px;padding:5px 7px}.catalog-grid{grid-template-columns:1fr}.comparison{grid-template-columns:repeat(2,minmax(0,1fr))}.team{grid-template-columns:repeat(2,minmax(0,1fr))}.group-metrics{grid-template-columns:repeat(2,minmax(0,1fr))}.time-row{grid-template-columns:1fr}.matrix-table{font-size:12px}.demo-picker{display:grid;grid-template-columns:1fr}.side-nav .eyebrow{width:100%}.brand{min-width:0}.top-actions{width:100%}.metrics .metric{min-width:0}.metric strong{font-size:23px}.calendar-layout{grid-template-columns:1fr}}
+@media(max-width:360px){.group-metrics,.team{grid-template-columns:1fr}}
+</style></head>
 <body><main>
-<header class="top"><div class="brand"><div class="logo" aria-hidden="true">▦</div><div><div class="eyebrow">Academic Strategy Board · S2</div><h1 data-i18n="brand">Віртуальна кафедра</h1><small data-i18n="subtitle"></small></div></div><div class="top-actions"><span id="mode" class="chip"></span><a class="mode-link" id="switch-mode"></a><div class="lang" role="group" aria-label="Language / Мова"><button type="button" data-lang="uk" lang="uk" aria-pressed="true">UA</button><button type="button" data-lang="en" lang="en" aria-pressed="false">EN</button></div></div></header>
-<section class="panel" id="gate" aria-live="polite" hidden><div class="eyebrow" data-i18n="scenario"></div><div class="gate-body" id="gate-body"></div></section>
-<div id="dashboard" hidden>
+<header class="top"><div class="brand"><div class="logo" aria-hidden="true">▦</div><div><div class="eyebrow">Academic Strategy Board · S3.1</div><h1 data-i18n="brand">Віртуальна кафедра</h1><small data-i18n="subtitle"></small></div></div><div class="top-actions"><span id="mode" class="chip"></span><a class="mode-link" id="switch-mode"></a><div class="lang" role="group" aria-label="Language / Мова"><button type="button" data-lang="uk" lang="uk" aria-pressed="true">UA</button><button type="button" data-lang="en" lang="en" aria-pressed="false">EN</button></div></div></header>
+<div class="workspace"><nav id="nav" class="side-nav" aria-label="Navigation / Навігація"><div class="eyebrow" data-i18n="nav"></div><a href="#overview" data-i18n="overview"></a><a href="#scenarios" data-i18n="catalogNav"></a><a data-needs-run href="#analytics" data-i18n="analytics"></a><a data-needs-run href="#tasks" data-i18n="taskNav"></a><a data-needs-run href="#timeline" data-i18n="timeline"></a><a data-needs-run href="#team-section" data-i18n="teamNav"></a><a data-needs-run href="#matrix" data-i18n="matrix"></a><a href="#calendar-section" data-i18n="calendarNav"></a><a data-needs-run href="#negotiations" data-i18n="negNav"></a></nav><div id="overview"><section id="scenarios" class="section-block"><div id="demo-picker" class="panel demo-picker" hidden><label for="demo-select" data-i18n="demoScenario"></label><select id="demo-select"></select><small data-i18n="demoDescription"></small></div><div class="row"><a class="mode-link" id="demo-s2" data-i18n="mockS2" hidden></a><a class="mode-link" id="new-run" data-i18n="newRun" hidden></a></div><section class="panel" id="gate" aria-live="polite" hidden><div class="eyebrow" data-i18n="scenario"></div><div class="gate-body" id="gate-body"></div></section>
+</section><div id="dashboard" hidden>
 <section class="context"><div><div class="eyebrow" id="scenario-id"></div><h2 id="scenario-title"></h2><p id="scenario-info"></p></div><div><span class="chip" id="role"></span><p class="muted sublabel" id="run-info"></p><small id="presence"></small></div></section>
 <section class="metrics" id="metrics" aria-live="polite"></section>
 <h2 class="section-title" data-i18n="plans"></h2><div class="plans" id="plans" role="group"></div>
-<div class="row section-title"><h2 data-i18n="board"></h2><span class="summary" id="summary" aria-live="polite"></span></div><section id="board" class="board"></section>
-<div class="row section-title"><h2 data-i18n="staff"></h2><span id="balance" class="muted"></span></div><section id="team" class="team"></section>
-<section class="bottom"><div class="panel"><div class="row"><h2 data-i18n="negotiations"></h2><span class="chip">S4</span></div><p data-i18n="chatLater"></p><button type="button" class="chat" disabled data-i18n="chat"></button><div class="placeholder"><p id="negotiation-status"></p></div></div><div class="panel"><div class="row"><h2 data-i18n="recommend"></h2><span class="chip">S6</span></div><div class="placeholder"><b data-i18n="education"></b><p id="rec-education"></p></div><div class="placeholder"><b data-i18n="researchRole"></b><p id="rec-research"></p></div><p id="final"></p><small data-i18n="positionsLater"></small></div></section>
+<section id="analytics" class="panel section-block"><h2 data-i18n="analytics"></h2><small id="analytics-source"></small><div id="group-metrics" class="group-metrics"></div><div id="comparison" class="comparison"></div></section><div id="tasks" class="row section-title"><h2 data-i18n="board"></h2><span class="summary" id="summary" aria-live="polite"></span></div><section id="board" class="board"></section>
+<section id="timeline" class="panel section-block"><h2 data-i18n="timeline"></h2><small data-i18n="timelineDesc"></small><div id="timeline-grid" class="timeline-grid"></div></section><div id="team-section" class="row section-title"><h2 data-i18n="staff"></h2><span id="balance" class="muted"></span></div><section id="team" class="team"></section>
+<section id="matrix" class="panel section-block"><h2 data-i18n="matrix"></h2><small data-i18n="matrixDesc"></small><div id="competency"></div><small>* — <span data-i18n="optional"></span> · • — <span data-i18n="assigned"></span></small></section><section id="negotiations" class="bottom"><div class="panel"><div class="row"><h2 data-i18n="negotiations"></h2><span class="chip">S4</span></div><p data-i18n="chatLater"></p><button type="button" class="chat" disabled data-i18n="chat"></button><div class="placeholder"><p id="negotiation-status"></p></div></div><div class="panel"><div class="row"><h2 data-i18n="recommend"></h2><span class="chip">S6</span></div><div class="placeholder"><b data-i18n="education"></b><p id="rec-education"></p></div><div class="placeholder"><b data-i18n="researchRole"></b><p id="rec-research"></p></div><p id="final"></p><small data-i18n="positionsLater"></small></div></section>
 </div>
-<section class="calendar-layout"><div class="panel"><h2 data-i18n="calendar"></h2><p class="muted sublabel" data-i18n="calendarDesc"></p><div class="calendar-controls"><label><small data-i18n="year"></small><select id="year"></select></label><label><small data-i18n="month"></small><select id="month"></select></label></div><div class="calendar-grid" id="calendar-grid"></div><div class="day-detail" aria-live="polite"><b id="selected-date"></b><p class="muted" id="day-duty"></p></div></div><div class="panel"><div class="row"><h2 data-i18n="duty"></h2><span class="chip mock">DEMO</span></div><p class="muted demo-note sublabel" data-i18n="dutyDesc"></p><h3 class="section-title" data-i18n="showAll"></h3><div id="roster"></div></div></section>
-<footer class="footer" data-i18n="footer"></footer>
+<section id="calendar-section" class="calendar-layout"><div class="panel"><h2 data-i18n="calendar"></h2><p class="muted sublabel" data-i18n="calendarDesc"></p><div class="calendar-controls"><label><small data-i18n="year"></small><select id="year"></select></label><label><small data-i18n="month"></small><select id="month"></select></label></div><div class="calendar-grid" id="calendar-grid"></div><div class="day-detail" aria-live="polite"><b id="selected-date"></b><p class="muted" id="day-duty"></p></div></div><div class="panel"><div class="row"><h2 data-i18n="duty"></h2><span class="chip mock">DEMO</span></div><p class="muted demo-note sublabel" data-i18n="dutyDesc"></p><h3 class="section-title" data-i18n="showAll"></h3><div id="roster"></div></div></section>
+<footer class="footer" data-i18n="footer"></footer></div></div>
 <noscript>Увімкніть JavaScript / Enable JavaScript.</noscript>
-</main><!-- S2-JS-BEGIN -->
-<script id="s2-core-source">
-/* S2: reference data, dates and API transport */
-function createCore(){
-  const staffNames=[
-    ["P1","Професорка з ШІ","AI professor",8],["P2","Доцент з моделювання","Associate professor of modelling",8],
-    ["P3","Викладачка Python","Python lecturer",6],["P4","Викладач баз даних","Database lecturer",6],["P5","Асистентка з аналітики","Analytics assistant",4]
-  ];
-  const rows=[
-    ["C1","Оновити курс з основ ШІ","Update the AI fundamentals course","teaching",6,2,["P1","P3"]],
-    ["C2","Оновити курс з моделювання","Update the modelling course","teaching",6,2,["P2","P4"]],
-    ["C3","Підготувати практикум Python","Prepare a Python workshop","teaching",4,2,["P3","P4"]],
-    ["C4","Підготувати лабораторну з SQL","Prepare an SQL lab","teaching",4,1,["P4","P5"]],
-    ["R1","Провести дослід із навчанням з підкріпленням","Run a reinforcement learning experiment","research",8,5,["P1","P2"]],
-    ["R2","Побудувати модель навантаження","Build a workload model","research",6,4,["P2","P3"]],
-    ["R3","Проаналізувати набір даних","Analyse a dataset","research",4,3,["P4","P5"]],
-    ["M1","Проконсультувати аспіранта А","Advise PhD student A","mentoring",2,1,["P1","P3"]],
-    ["M2","Проконсультувати аспірантку Б","Advise PhD student B","mentoring",2,1,["P2","P5"]]
-  ];
-  const names={A:["Спочатку навчання","Teaching first"],B:["Спочатку наука","Research first"]};
-  const reasons={A:["Курси → консультації → дослідження","Courses → mentoring → research"],B:["Дослідження → консультації → курси","Research → mentoring → courses"]};
-  const scenarios={ "week-01":["Контрольний тиждень","Control week"],"grant-01":["Грант і сесія","Grant and exams"],"course-01":["Нова дисципліна","New course"]};
-  // Snapshot from accepted PR #4; keep this offline fixture in sync with mcp_db/data/week-01.json.
-  const canonicalScenario={
-  "id": "week-01",
-  "title": "Контрольний тиждень",
-  "event": "Потрібно виконати навчальні, наукові та консультаційні завдання за обмежених ресурсів.",
-  "budget": 14,
-  "windows": [
-    1
-  ],
-  "staff": [
-    {
-      "id": "P1",
-      "name": "Професорка з ШІ",
-      "capacity": {
-        "1": 8
+</main><!-- S3-JS-BEGIN -->
+<script id="s3-fixtures-source">
+/* Static reference snapshots for S3.1; no browser strategy calculation. New scenario catalogue: PR #12, de9b7727fc18d97eae42a648e4057aa66108933a. Plans: docs/SCENARIOS.md (A/B only). */
+const S3Fixtures={
+  "week-01": {
+    "run_id": "DEMO-S2",
+    "revision": 0,
+    "status": "open",
+    "rules_version": "2.0",
+    "scenario": {
+      "id": "week-01",
+      "title": "Контрольний тиждень",
+      "event": "Потрібно виконати навчальні, наукові та консультаційні завдання за обмежених ресурсів.",
+      "budget": 14,
+      "windows": [
+        1
+      ],
+      "staff": [
+        {
+          "id": "P1",
+          "name": "Професорка з ШІ",
+          "capacity": {
+            "1": 8
+          }
+        },
+        {
+          "id": "P2",
+          "name": "Доцент з моделювання",
+          "capacity": {
+            "1": 8
+          }
+        },
+        {
+          "id": "P3",
+          "name": "Викладачка Python",
+          "capacity": {
+            "1": 6
+          }
+        },
+        {
+          "id": "P4",
+          "name": "Викладач баз даних",
+          "capacity": {
+            "1": 6
+          }
+        },
+        {
+          "id": "P5",
+          "name": "Асистентка з аналітики",
+          "capacity": {
+            "1": 4
+          }
+        }
+      ],
+      "tasks": [
+        {
+          "id": "C1",
+          "title": "Оновити курс з основ ШІ",
+          "area": "teaching",
+          "hours": 6,
+          "cost": 2,
+          "eligible": [
+            "P1",
+            "P3"
+          ],
+          "due": 1,
+          "priority": true
+        },
+        {
+          "id": "C2",
+          "title": "Оновити курс з моделювання",
+          "area": "teaching",
+          "hours": 6,
+          "cost": 2,
+          "eligible": [
+            "P2",
+            "P4"
+          ],
+          "due": 1,
+          "priority": true
+        },
+        {
+          "id": "C3",
+          "title": "Підготувати практикум Python",
+          "area": "teaching",
+          "hours": 4,
+          "cost": 2,
+          "eligible": [
+            "P3",
+            "P4"
+          ],
+          "due": 1,
+          "priority": true
+        },
+        {
+          "id": "C4",
+          "title": "Підготувати лабораторну з SQL",
+          "area": "teaching",
+          "hours": 4,
+          "cost": 1,
+          "eligible": [
+            "P4",
+            "P5"
+          ],
+          "due": 1,
+          "priority": true
+        },
+        {
+          "id": "R1",
+          "title": "Провести дослід із навчанням з підкріпленням",
+          "area": "research",
+          "hours": 8,
+          "cost": 5,
+          "eligible": [
+            "P1",
+            "P2"
+          ],
+          "due": 1,
+          "priority": true
+        },
+        {
+          "id": "R2",
+          "title": "Побудувати модель навантаження",
+          "area": "research",
+          "hours": 6,
+          "cost": 4,
+          "eligible": [
+            "P2",
+            "P3"
+          ],
+          "due": 1,
+          "priority": true
+        },
+        {
+          "id": "R3",
+          "title": "Проаналізувати набір даних",
+          "area": "research",
+          "hours": 4,
+          "cost": 3,
+          "eligible": [
+            "P4",
+            "P5"
+          ],
+          "due": 1,
+          "priority": true
+        },
+        {
+          "id": "M1",
+          "title": "Проконсультувати аспіранта А",
+          "area": "mentoring",
+          "hours": 2,
+          "cost": 1,
+          "eligible": [
+            "P1",
+            "P3"
+          ],
+          "due": 1,
+          "priority": true
+        },
+        {
+          "id": "M2",
+          "title": "Проконсультувати аспірантку Б",
+          "area": "mentoring",
+          "hours": 2,
+          "cost": 1,
+          "eligible": [
+            "P2",
+            "P5"
+          ],
+          "due": 1,
+          "priority": true
+        }
+      ]
+    },
+    "proposals": [
+      {
+        "plan_id": "A",
+        "title": "Спочатку навчання",
+        "reason": "Курси → консультації → дослідження",
+        "assignments": [
+          {
+            "task_id": "C1",
+            "staff_id": "P1",
+            "window": 1
+          },
+          {
+            "task_id": "C2",
+            "staff_id": "P2",
+            "window": 1
+          },
+          {
+            "task_id": "C3",
+            "staff_id": "P3",
+            "window": 1
+          },
+          {
+            "task_id": "C4",
+            "staff_id": "P4",
+            "window": 1
+          },
+          {
+            "task_id": "R3",
+            "staff_id": "P5",
+            "window": 1
+          },
+          {
+            "task_id": "M1",
+            "staff_id": "P1",
+            "window": 1
+          },
+          {
+            "task_id": "M2",
+            "staff_id": "P2",
+            "window": 1
+          }
+        ],
+        "notes": [
+          {
+            "task_id": "R1",
+            "staff_id": null,
+            "code": "hours_exceeded",
+            "text": "P1 і P2 не мають вільних годин."
+          },
+          {
+            "task_id": "R2",
+            "staff_id": null,
+            "code": "hours_exceeded",
+            "text": "P2: 0 год, P3: 2 год; потрібно 6."
+          },
+          {
+            "task_id": "R3",
+            "staff_id": "P4",
+            "code": "hours_exceeded",
+            "text": "P4: 2 год резерву; потрібно 4. На відмові бюджет не списано."
+          },
+          {
+            "task_id": "R3",
+            "staff_id": "P5",
+            "code": "accepted",
+            "text": "P5 приймає R3: 4 год, 3 із 5 доступних од. Залишок бюджету 2."
+          }
+        ],
+        "metrics": {
+          "spent": 12,
+          "hours": {
+            "P1": {
+              "1": 8
+            },
+            "P2": {
+              "1": 8
+            },
+            "P3": {
+              "1": 4
+            },
+            "P4": {
+              "1": 4
+            },
+            "P5": {
+              "1": 4
+            }
+          },
+          "completed": {
+            "teaching": 4,
+            "research": 1,
+            "mentoring": 2
+          },
+          "priority_total": 9,
+          "priority_assigned": 7,
+          "priority_ontime": 7,
+          "late": [],
+          "deferred": [
+            "R1",
+            "R2"
+          ],
+          "qualified_count": 7,
+          "overloaded_count": 0,
+          "spread_pp": 33.33333333333333,
+          "groups": {},
+          "grant_ready": null
+        }
+      },
+      {
+        "plan_id": "B",
+        "title": "Спочатку наука",
+        "reason": "Дослідження → консультації → курси",
+        "assignments": [
+          {
+            "task_id": "R1",
+            "staff_id": "P1",
+            "window": 1
+          },
+          {
+            "task_id": "R2",
+            "staff_id": "P2",
+            "window": 1
+          },
+          {
+            "task_id": "R3",
+            "staff_id": "P4",
+            "window": 1
+          },
+          {
+            "task_id": "M1",
+            "staff_id": "P3",
+            "window": 1
+          },
+          {
+            "task_id": "M2",
+            "staff_id": "P2",
+            "window": 1
+          }
+        ],
+        "notes": [
+          {
+            "task_id": "C1",
+            "staff_id": null,
+            "code": "budget_exceeded",
+            "text": "Бюджет вичерпано."
+          },
+          {
+            "task_id": "C2",
+            "staff_id": null,
+            "code": "budget_exceeded",
+            "text": "Бюджет вичерпано."
+          },
+          {
+            "task_id": "C3",
+            "staff_id": null,
+            "code": "budget_exceeded",
+            "text": "Бюджет вичерпано."
+          },
+          {
+            "task_id": "C4",
+            "staff_id": null,
+            "code": "budget_exceeded",
+            "text": "Бюджет вичерпано."
+          }
+        ],
+        "metrics": {
+          "spent": 14,
+          "hours": {
+            "P1": {
+              "1": 8
+            },
+            "P2": {
+              "1": 8
+            },
+            "P3": {
+              "1": 2
+            },
+            "P4": {
+              "1": 4
+            },
+            "P5": {
+              "1": 0
+            }
+          },
+          "completed": {
+            "teaching": 0,
+            "research": 3,
+            "mentoring": 2
+          },
+          "priority_total": 9,
+          "priority_assigned": 5,
+          "priority_ontime": 5,
+          "late": [],
+          "deferred": [
+            "C1",
+            "C2",
+            "C3",
+            "C4"
+          ],
+          "qualified_count": 5,
+          "overloaded_count": 0,
+          "spread_pp": 100,
+          "groups": {},
+          "grant_ready": null
+        }
       }
+    ],
+    "negotiation": {
+      "status": "explain_only",
+      "summary": "",
+      "accepted_count": 0,
+      "base_plan_id": null
     },
-    {
-      "id": "P2",
-      "name": "Доцент з моделювання",
-      "capacity": {
-        "1": 8
+    "recommendations": [],
+    "result": null,
+    "my_role": "education",
+    "active_roles": []
+  },
+  "grant-01": {
+    "run_id": "DEMO-GRANT-01",
+    "revision": 0,
+    "status": "open",
+    "rules_version": 2,
+    "scenario": {
+      "id": "grant-01",
+      "title": "Міжнародний грант і екзаменаційна сесія",
+      "event": "До кінця першого вікна слід підготувати три частини грантової заявки та паралельно підготувати матеріали для екзаменів.",
+      "budget": 12,
+      "windows": [
+        1,
+        2
+      ],
+      "staff": [
+        {
+          "id": "P1",
+          "name": "Наукова методологія та проєктування курсів",
+          "capacity": {
+            "1": 4,
+            "2": 4
+          }
+        },
+        {
+          "id": "P2",
+          "name": "Моделювання та планування",
+          "capacity": {
+            "1": 4,
+            "2": 4
+          }
+        },
+        {
+          "id": "P3",
+          "name": "Практикуми й опрацювання даних",
+          "capacity": {
+            "1": 3,
+            "2": 3
+          }
+        },
+        {
+          "id": "P4",
+          "name": "Оцінювання та робота з даними",
+          "capacity": {
+            "1": 3,
+            "2": 3
+          }
+        },
+        {
+          "id": "P5",
+          "name": "Аналітика й оформлення матеріалів",
+          "capacity": {
+            "1": 2,
+            "2": 2
+          }
+        }
+      ],
+      "tasks": [
+        {
+          "id": "E1",
+          "title": "Підготувати екзаменаційні завдання",
+          "area": "teaching",
+          "hours": 4,
+          "cost": 2,
+          "eligible": [
+            "P1",
+            "P2"
+          ],
+          "due": 1,
+          "priority": true
+        },
+        {
+          "id": "E2",
+          "title": "Перевірити практичну частину іспиту",
+          "area": "teaching",
+          "hours": 3,
+          "cost": 2,
+          "eligible": [
+            "P3",
+            "P4"
+          ],
+          "due": 1,
+          "priority": true
+        },
+        {
+          "id": "E3",
+          "title": "Підготувати відомості й розклад консультацій",
+          "area": "teaching",
+          "hours": 2,
+          "cost": 1,
+          "eligible": [
+            "P5",
+            "P3"
+          ],
+          "due": 2,
+          "priority": true
+        },
+        {
+          "id": "G1",
+          "title": "Підготувати методологію заявки",
+          "area": "research",
+          "hours": 4,
+          "cost": 3,
+          "eligible": [
+            "P1"
+          ],
+          "due": 1,
+          "priority": true
+        },
+        {
+          "id": "G2",
+          "title": "Скласти план опрацювання даних",
+          "area": "research",
+          "hours": 3,
+          "cost": 2,
+          "eligible": [
+            "P4",
+            "P3"
+          ],
+          "due": 1,
+          "priority": true
+        },
+        {
+          "id": "G3",
+          "title": "Звести кошторис і пакет документів",
+          "area": "research",
+          "hours": 2,
+          "cost": 2,
+          "eligible": [
+            "P5"
+          ],
+          "due": 1,
+          "priority": true
+        },
+        {
+          "id": "G4",
+          "title": "Додати необов’язковий аналіз чутливості",
+          "area": "research",
+          "hours": 4,
+          "cost": 3,
+          "eligible": [
+            "P2"
+          ],
+          "due": 2,
+          "priority": false
+        }
+      ]
+    },
+    "proposals": [
+      {
+        "plan_id": "A",
+        "title": "Спочатку навчання",
+        "reason": "Курси → консультації → дослідження",
+        "assignments": [
+          {
+            "task_id": "E1",
+            "staff_id": "P1",
+            "window": 1
+          },
+          {
+            "task_id": "E2",
+            "staff_id": "P3",
+            "window": 1
+          },
+          {
+            "task_id": "E3",
+            "staff_id": "P5",
+            "window": 1
+          },
+          {
+            "task_id": "G1",
+            "staff_id": "P1",
+            "window": 2
+          },
+          {
+            "task_id": "G2",
+            "staff_id": "P4",
+            "window": 1
+          },
+          {
+            "task_id": "G3",
+            "staff_id": "P5",
+            "window": 2
+          }
+        ],
+        "metrics": {
+          "spent": 12,
+          "hours": {
+            "P1": {
+              "1": 4,
+              "2": 4
+            },
+            "P2": {
+              "1": 0,
+              "2": 0
+            },
+            "P3": {
+              "1": 3,
+              "2": 0
+            },
+            "P4": {
+              "1": 3,
+              "2": 0
+            },
+            "P5": {
+              "1": 2,
+              "2": 2
+            }
+          },
+          "completed": {
+            "teaching": 3,
+            "research": 3,
+            "mentoring": 0
+          },
+          "priority_total": 6,
+          "priority_assigned": 6,
+          "priority_ontime": 4,
+          "late": [
+            "G1",
+            "G3"
+          ],
+          "deferred": [
+            "G4"
+          ],
+          "qualified_count": 6,
+          "overloaded_count": 0,
+          "spread_pp": 100,
+          "groups": {
+            "E": {
+              "total": 3,
+              "ontime": 3
+            },
+            "G": {
+              "total": 3,
+              "ontime": 1
+            }
+          },
+          "grant_ready": false
+        },
+        "notes": [
+          {
+            "task_id": "G1",
+            "staff_id": "P1",
+            "code": "late",
+            "text": "Перші 4 год P1 зайняті E1. Призначено у вікні 2, після строку."
+          },
+          {
+            "task_id": "G3",
+            "staff_id": "P5",
+            "code": "late",
+            "text": "Перші 2 год P5 зайняті E3. Призначено у вікні 2, після строку."
+          },
+          {
+            "task_id": "G4",
+            "staff_id": null,
+            "code": "insufficient_budget",
+            "text": "Залишок бюджету 0; потрібно 3 од."
+          }
+        ]
+      },
+      {
+        "plan_id": "B",
+        "title": "Спочатку наука",
+        "reason": "Дослідження → консультації → курси",
+        "assignments": [
+          {
+            "task_id": "G1",
+            "staff_id": "P1",
+            "window": 1
+          },
+          {
+            "task_id": "G2",
+            "staff_id": "P4",
+            "window": 1
+          },
+          {
+            "task_id": "G3",
+            "staff_id": "P5",
+            "window": 1
+          },
+          {
+            "task_id": "G4",
+            "staff_id": "P2",
+            "window": 1
+          },
+          {
+            "task_id": "E1",
+            "staff_id": "P1",
+            "window": 2
+          }
+        ],
+        "metrics": {
+          "spent": 12,
+          "hours": {
+            "P1": {
+              "1": 4,
+              "2": 4
+            },
+            "P2": {
+              "1": 4,
+              "2": 0
+            },
+            "P3": {
+              "1": 0,
+              "2": 0
+            },
+            "P4": {
+              "1": 3,
+              "2": 0
+            },
+            "P5": {
+              "1": 2,
+              "2": 0
+            }
+          },
+          "completed": {
+            "teaching": 1,
+            "research": 4,
+            "mentoring": 0
+          },
+          "priority_total": 6,
+          "priority_assigned": 4,
+          "priority_ontime": 3,
+          "late": [
+            "E1"
+          ],
+          "deferred": [
+            "E2",
+            "E3"
+          ],
+          "qualified_count": 5,
+          "overloaded_count": 0,
+          "spread_pp": 100,
+          "groups": {
+            "E": {
+              "total": 3,
+              "ontime": 0
+            },
+            "G": {
+              "total": 3,
+              "ontime": 3
+            }
+          },
+          "grant_ready": true
+        },
+        "notes": [
+          {
+            "task_id": "E1",
+            "staff_id": "P1",
+            "code": "late",
+            "text": "Перші 4 год P1 зайняті G1, P2 — G4. Призначено у вікні 2."
+          },
+          {
+            "task_id": "E2",
+            "staff_id": null,
+            "code": "insufficient_budget",
+            "text": "Залишок бюджету 0; потрібно 2 од."
+          },
+          {
+            "task_id": "E3",
+            "staff_id": null,
+            "code": "insufficient_budget",
+            "text": "Залишок бюджету 0; потрібно 1 од."
+          }
+        ]
       }
+    ],
+    "negotiation": {
+      "base_plan_id": null,
+      "status": "ready",
+      "summary": "",
+      "accepted_count": 0
     },
-    {
-      "id": "P3",
-      "name": "Викладачка Python",
-      "capacity": {
-        "1": 6
+    "recommendations": [],
+    "result": null,
+    "my_role": "education",
+    "active_roles": []
+  },
+  "course-01": {
+    "run_id": "DEMO-COURSE-01",
+    "revision": 0,
+    "status": "open",
+    "rules_version": 2,
+    "scenario": {
+      "id": "course-01",
+      "title": "Нова дисципліна і завершення досліджень",
+      "event": "Термінова розробка нової дисципліни одночасно із завершенням планових досліджень. Лише академічне планування на синтетичних даних.",
+      "budget": 14,
+      "windows": [
+        1,
+        2
+      ],
+      "staff": [
+        {
+          "id": "P1",
+          "name": "Наукова методологія та проєктування курсів",
+          "capacity": {
+            "1": 4,
+            "2": 4
+          }
+        },
+        {
+          "id": "P2",
+          "name": "Моделювання та планування",
+          "capacity": {
+            "1": 4,
+            "2": 4
+          }
+        },
+        {
+          "id": "P3",
+          "name": "Практикуми й опрацювання даних",
+          "capacity": {
+            "1": 3,
+            "2": 3
+          }
+        },
+        {
+          "id": "P4",
+          "name": "Оцінювання та робота з даними",
+          "capacity": {
+            "1": 3,
+            "2": 3
+          }
+        },
+        {
+          "id": "P5",
+          "name": "Аналітика й оформлення матеріалів",
+          "capacity": {
+            "1": 2,
+            "2": 2
+          }
+        }
+      ],
+      "tasks": [
+        {
+          "id": "N1",
+          "title": "Узгодити програму та результати навчання",
+          "area": "teaching",
+          "hours": 4,
+          "cost": 2,
+          "eligible": [
+            "P2",
+            "P1"
+          ],
+          "due": 1,
+          "priority": true
+        },
+        {
+          "id": "N2",
+          "title": "Підготувати практикум на синтетичних даних",
+          "area": "teaching",
+          "hours": 3,
+          "cost": 2,
+          "eligible": [
+            "P3",
+            "P4"
+          ],
+          "due": 1,
+          "priority": true
+        },
+        {
+          "id": "N3",
+          "title": "Підготувати рубрику оцінювання",
+          "area": "teaching",
+          "hours": 2,
+          "cost": 2,
+          "eligible": [
+            "P5",
+            "P4"
+          ],
+          "due": 2,
+          "priority": true
+        },
+        {
+          "id": "N4",
+          "title": "Додати факультативний семінар",
+          "area": "teaching",
+          "hours": 3,
+          "cost": 2,
+          "eligible": [
+            "P4"
+          ],
+          "due": 2,
+          "priority": false
+        },
+        {
+          "id": "S1",
+          "title": "Завершити серію модельних експериментів",
+          "area": "research",
+          "hours": 4,
+          "cost": 3,
+          "eligible": [
+            "P2"
+          ],
+          "due": 1,
+          "priority": true
+        },
+        {
+          "id": "S2",
+          "title": "Узагальнити експериментальні дані",
+          "area": "research",
+          "hours": 3,
+          "cost": 2,
+          "eligible": [
+            "P3"
+          ],
+          "due": 1,
+          "priority": true
+        },
+        {
+          "id": "S3",
+          "title": "Завершити методологічний розділ звіту",
+          "area": "research",
+          "hours": 4,
+          "cost": 3,
+          "eligible": [
+            "P1"
+          ],
+          "due": 2,
+          "priority": true
+        }
+      ]
+    },
+    "proposals": [
+      {
+        "plan_id": "A",
+        "title": "Спочатку навчання",
+        "reason": "Курси → консультації → дослідження",
+        "assignments": [
+          {
+            "task_id": "N1",
+            "staff_id": "P2",
+            "window": 1
+          },
+          {
+            "task_id": "N2",
+            "staff_id": "P3",
+            "window": 1
+          },
+          {
+            "task_id": "N3",
+            "staff_id": "P5",
+            "window": 1
+          },
+          {
+            "task_id": "N4",
+            "staff_id": "P4",
+            "window": 1
+          },
+          {
+            "task_id": "S1",
+            "staff_id": "P2",
+            "window": 2
+          },
+          {
+            "task_id": "S2",
+            "staff_id": "P3",
+            "window": 2
+          }
+        ],
+        "metrics": {
+          "spent": 13,
+          "hours": {
+            "P1": {
+              "1": 0,
+              "2": 0
+            },
+            "P2": {
+              "1": 4,
+              "2": 4
+            },
+            "P3": {
+              "1": 3,
+              "2": 3
+            },
+            "P4": {
+              "1": 3,
+              "2": 0
+            },
+            "P5": {
+              "1": 2,
+              "2": 0
+            }
+          },
+          "completed": {
+            "teaching": 4,
+            "research": 2,
+            "mentoring": 0
+          },
+          "priority_total": 6,
+          "priority_assigned": 5,
+          "priority_ontime": 3,
+          "late": [
+            "S1",
+            "S2"
+          ],
+          "deferred": [
+            "S3"
+          ],
+          "qualified_count": 6,
+          "overloaded_count": 0,
+          "spread_pp": 100,
+          "groups": {
+            "N": {
+              "total": 3,
+              "ontime": 3
+            },
+            "S": {
+              "total": 3,
+              "ontime": 0
+            }
+          },
+          "grant_ready": null
+        },
+        "notes": [
+          {
+            "task_id": "S1",
+            "staff_id": "P2",
+            "code": "late",
+            "text": "Перше вікно P2 зайняте N1; виконання у вікні 2."
+          },
+          {
+            "task_id": "S2",
+            "staff_id": "P3",
+            "code": "late",
+            "text": "Перше вікно P3 зайняте N2; виконання у вікні 2."
+          },
+          {
+            "task_id": "S3",
+            "staff_id": null,
+            "code": "insufficient_budget",
+            "text": "Залишок бюджету 1; потрібно 3 од."
+          }
+        ]
+      },
+      {
+        "plan_id": "B",
+        "title": "Спочатку наука",
+        "reason": "Дослідження → консультації → курси",
+        "assignments": [
+          {
+            "task_id": "S1",
+            "staff_id": "P2",
+            "window": 1
+          },
+          {
+            "task_id": "S2",
+            "staff_id": "P3",
+            "window": 1
+          },
+          {
+            "task_id": "S3",
+            "staff_id": "P1",
+            "window": 1
+          },
+          {
+            "task_id": "N1",
+            "staff_id": "P2",
+            "window": 2
+          },
+          {
+            "task_id": "N2",
+            "staff_id": "P4",
+            "window": 1
+          },
+          {
+            "task_id": "N3",
+            "staff_id": "P5",
+            "window": 1
+          }
+        ],
+        "metrics": {
+          "spent": 14,
+          "hours": {
+            "P1": {
+              "1": 4,
+              "2": 0
+            },
+            "P2": {
+              "1": 4,
+              "2": 4
+            },
+            "P3": {
+              "1": 3,
+              "2": 0
+            },
+            "P4": {
+              "1": 3,
+              "2": 0
+            },
+            "P5": {
+              "1": 2,
+              "2": 0
+            }
+          },
+          "completed": {
+            "teaching": 3,
+            "research": 3,
+            "mentoring": 0
+          },
+          "priority_total": 6,
+          "priority_assigned": 6,
+          "priority_ontime": 5,
+          "late": [
+            "N1"
+          ],
+          "deferred": [
+            "N4"
+          ],
+          "qualified_count": 6,
+          "overloaded_count": 0,
+          "spread_pp": 50,
+          "groups": {
+            "N": {
+              "total": 3,
+              "ontime": 2
+            },
+            "S": {
+              "total": 3,
+              "ontime": 3
+            }
+          },
+          "grant_ready": null
+        },
+        "notes": [
+          {
+            "task_id": "N1",
+            "staff_id": "P2",
+            "code": "late",
+            "text": "Перше вікно P2 зайняте S1, P1 — S3. N1 призначено у вікні 2."
+          },
+          {
+            "task_id": "N4",
+            "staff_id": null,
+            "code": "insufficient_budget",
+            "text": "Залишок бюджету 0; потрібно 2 од."
+          }
+        ]
       }
+    ],
+    "negotiation": {
+      "base_plan_id": null,
+      "status": "ready",
+      "summary": "",
+      "accepted_count": 0
     },
-    {
-      "id": "P4",
-      "name": "Викладач баз даних",
-      "capacity": {
-        "1": 6
-      }
-    },
-    {
-      "id": "P5",
-      "name": "Асистентка з аналітики",
-      "capacity": {
-        "1": 4
-      }
-    }
-  ],
-  "tasks": [
-    {
-      "id": "C1",
-      "title": "Оновити курс з основ ШІ",
-      "area": "teaching",
-      "hours": 6,
-      "cost": 2,
-      "eligible": [
-        "P1",
-        "P3"
-      ],
-      "due": 1,
-      "priority": true
-    },
-    {
-      "id": "C2",
-      "title": "Оновити курс з моделювання",
-      "area": "teaching",
-      "hours": 6,
-      "cost": 2,
-      "eligible": [
-        "P2",
-        "P4"
-      ],
-      "due": 1,
-      "priority": true
-    },
-    {
-      "id": "C3",
-      "title": "Підготувати практикум Python",
-      "area": "teaching",
-      "hours": 4,
-      "cost": 2,
-      "eligible": [
-        "P3",
-        "P4"
-      ],
-      "due": 1,
-      "priority": true
-    },
-    {
-      "id": "C4",
-      "title": "Підготувати лабораторну з SQL",
-      "area": "teaching",
-      "hours": 4,
-      "cost": 1,
-      "eligible": [
-        "P4",
-        "P5"
-      ],
-      "due": 1,
-      "priority": true
-    },
-    {
-      "id": "R1",
-      "title": "Провести дослід із навчанням з підкріпленням",
-      "area": "research",
-      "hours": 8,
-      "cost": 5,
-      "eligible": [
-        "P1",
-        "P2"
-      ],
-      "due": 1,
-      "priority": true
-    },
-    {
-      "id": "R2",
-      "title": "Побудувати модель навантаження",
-      "area": "research",
-      "hours": 6,
-      "cost": 4,
-      "eligible": [
-        "P2",
-        "P3"
-      ],
-      "due": 1,
-      "priority": true
-    },
-    {
-      "id": "R3",
-      "title": "Проаналізувати набір даних",
-      "area": "research",
-      "hours": 4,
-      "cost": 3,
-      "eligible": [
-        "P4",
-        "P5"
-      ],
-      "due": 1,
-      "priority": true
-    },
-    {
-      "id": "M1",
-      "title": "Проконсультувати аспіранта А",
-      "area": "mentoring",
-      "hours": 2,
-      "cost": 1,
-      "eligible": [
-        "P1",
-        "P3"
-      ],
-      "due": 1,
-      "priority": true
-    },
-    {
-      "id": "M2",
-      "title": "Проконсультувати аспірантку Б",
-      "area": "mentoring",
-      "hours": 2,
-      "cost": 1,
-      "eligible": [
-        "P2",
-        "P5"
-      ],
-      "due": 1,
-      "priority": true
-    }
-  ]
-};
-  const event=[canonicalScenario.event,"Teaching, research and mentoring tasks must be completed with limited resources."];
-  const maps={A:{C1:"P1",C2:"P2",C3:"P3",C4:"P4",R3:"P5",M1:"P1",M2:"P2"},B:{R1:"P1",R2:"P2",R3:"P4",M1:"P3",M2:"P2"}};
-  function fixture(){
-    const scenario=JSON.parse(JSON.stringify(canonicalScenario));
-    const proposals=Object.entries(maps).map(([id,map])=>{
-      const assignments=scenario.tasks.filter(t=>map[t.id]).map(t=>({task_id:t.id,staff_id:map[t.id],window:1}));
-      const hours=Object.fromEntries(scenario.staff.map(s=>[s.id,{"1":0}]));
-      const completed={teaching:0,research:0,mentoring:0};let spent=0;
-      for(const a of assignments){const t=scenario.tasks.find(t=>t.id===a.task_id);hours[a.staff_id]["1"]+=t.hours;completed[t.area]++;spent+=t.cost}
-      const shares=scenario.staff.map(s=>100*hours[s.id]["1"]/s.capacity["1"]);
-      const deferred=scenario.tasks.filter(t=>!map[t.id]).map(t=>t.id);
-      const notes=deferred.map(task_id=>({task_id,staff_id:null,code:id==="B"?"budget_exceeded":"hours_exceeded",text:id==="B"?"Бюджет вичерпано.":task_id==="R1"?"P1 і P2 не мають вільних годин.":"P2: 0 год, P3: 2 год; потрібно 6."}));
-      if(id==="A") notes.push({task_id:"R3",staff_id:"P4",code:"hours_exceeded",text:"P4: 2 год резерву; потрібно 4. На відмові бюджет не списано."},{task_id:"R3",staff_id:"P5",code:"accepted",text:"P5 приймає R3: 4 год, 3 із 5 доступних од. Залишок бюджету 2."});
-      return {plan_id:id,title:names[id][0],reason:reasons[id][0],assignments,notes,metrics:{spent,hours,completed,priority_total:9,priority_assigned:assignments.length,priority_ontime:assignments.length,late:[],deferred,qualified_count:assignments.length,overloaded_count:0,spread_pp:Math.max(...shares)-Math.min(...shares),groups:{},grant_ready:null}};
-    });
-    return {run_id:"DEMO-S2",revision:0,status:"open",rules_version:"2.0",scenario,proposals,negotiation:{status:"explain_only",summary:"",accepted_count:0,base_plan_id:null},recommendations:[],result:null,my_role:"education",active_roles:[]};
+    "recommendations": [],
+    "result": null,
+    "my_role": "education",
+    "active_roles": []
   }
+};
+if(typeof module!=="undefined"&&module.exports)module.exports=S3Fixtures;else globalThis.S3Fixtures=S3Fixtures;
+</script>
+<script id="s3-core-source">
+/* S3.1: read-only A/B snapshots, dates and HTTP v2 transport */
+function createCore(){
+  const fixtures=typeof module!=="undefined"&&module.exports?require("./s3-fixtures.js"):globalThis.S3Fixtures;
+  const ids=["week-01","grant-01","course-01"];
+  const clone=x=>JSON.parse(JSON.stringify(x));
+  const fixture=(id="week-01")=>clone(fixtures[ids.includes(id)?id:"week-01"]);
+  const demoCatalog=()=>ids.map(id=>{const {title,event}=fixtures[id].scenario;return {id,title,event}});
+  const staffNames=[["P1","Професорка з ШІ","AI professor",8],["P2","Доцент з моделювання","Associate professor of modelling",8],["P3","Викладачка Python","Python lecturer",6],["P4","Викладач баз даних","Database lecturer",6],["P5","Асистентка з аналітики","Analytics assistant",4]];
+  const rows=[["C1","Оновити курс з основ ШІ","Update the AI fundamentals course","teaching",6,2,["P1","P3"]],["C2","Оновити курс з моделювання","Update the modelling course","teaching",6,2,["P2","P4"]],["C3","Підготувати практикум Python","Prepare a Python workshop","teaching",4,2,["P3","P4"]],["C4","Підготувати лабораторну з SQL","Prepare an SQL lab","teaching",4,1,["P4","P5"]],["R1","Провести дослід із навчанням з підкріпленням","Run a reinforcement learning experiment","research",8,5,["P1","P2"]],["R2","Побудувати модель навантаження","Build a workload model","research",6,4,["P2","P3"]],["R3","Проаналізувати набір даних","Analyse a dataset","research",4,3,["P4","P5"]],["M1","Проконсультувати аспіранта А","Advise PhD student A","mentoring",2,1,["P1","P3"]],["M2","Проконсультувати аспірантку Б","Advise PhD student B","mentoring",2,1,["P2","P5"]]];
+  const names={"A":["Спочатку навчання","Teaching first"],"B":["Спочатку наука","Research first"]};
+  const reasons={"A":["Курси → консультації → дослідження","Courses → mentoring → research"],"B":["Дослідження → консультації → курси","Research → mentoring → courses"]};
+  const groupsFor=id=>id==="grant-01"?["E","G"]:id==="course-01"?["N","S"]:[];
+  const translations={"Професорка з ШІ":"AI professor","Доцент з моделювання":"Associate professor of modelling","Викладачка Python":"Python lecturer","Викладач баз даних":"Database lecturer","Асистентка з аналітики":"Analytics assistant","Оновити курс з основ ШІ":"Update the AI fundamentals course","Оновити курс з моделювання":"Update the modelling course","Підготувати практикум Python":"Prepare a Python workshop","Підготувати лабораторну з SQL":"Prepare an SQL lab","Провести дослід із навчанням з підкріпленням":"Run a reinforcement learning experiment","Побудувати модель навантаження":"Build a workload model","Проаналізувати набір даних":"Analyse a dataset","Проконсультувати аспіранта А":"Advise PhD student A","Проконсультувати аспірантку Б":"Advise PhD student B","Спочатку навчання":"Teaching first","Спочатку наука":"Research first","Курси → консультації → дослідження":"Courses → mentoring → research","Дослідження → консультації → курси":"Research → mentoring → courses","Потрібно виконати навчальні, наукові та консультаційні завдання за обмежених ресурсів.":"Teaching, research and mentoring tasks must be completed with limited resources.","Міжнародний грант і екзаменаційна сесія":"International grant and examinations","До кінця першого вікна слід підготувати три частини грантової заявки та паралельно підготувати матеріали для екзаменів.":"Prepare three parts of a grant application by the end of window 1, while also preparing exam materials.","Нова дисципліна і завершення досліджень":"New course and research deadlines","Термінова розробка нової дисципліни одночасно із завершенням планових досліджень. Лише академічне планування на синтетичних даних.":"Urgent development of a new course alongside scheduled research. Academic planning with synthetic data only.","Наукова методологія та проєктування курсів":"Research methodology and course design","Моделювання та планування":"Modelling and planning","Практикуми й опрацювання даних":"Workshops and data processing","Оцінювання та робота з даними":"Assessment and data work","Аналітика й оформлення матеріалів":"Analytics and materials preparation","Підготувати екзаменаційні завдання":"Prepare exam questions","Перевірити практичну частину іспиту":"Review practical exam materials","Підготувати відомості й розклад консультацій":"Prepare records and consultation schedule","Підготувати методологію заявки":"Prepare grant methodology","Скласти план опрацювання даних":"Plan data processing","Звести кошторис і пакет документів":"Compile budget and documents","Додати необов’язковий аналіз чутливості":"Add optional sensitivity analysis","Узгодити програму та результати навчання":"Agree syllabus and learning outcomes","Підготувати практикум на синтетичних даних":"Prepare a workshop using synthetic data","Підготувати рубрику оцінювання":"Prepare the assessment rubric","Додати факультативний семінар":"Add an optional seminar","Завершити серію модельних експериментів":"Complete model experiments","Узагальнити експериментальні дані":"Summarise experimental data","Завершити методологічний розділ звіту":"Finish the methodology section","Курси, потім консультації та дослідження.":"Courses, then mentoring and research.","Дослідження, потім консультації та курси.":"Research, then mentoring and courses."};
+  const translate=(value,lang)=>lang==="en"&&Object.hasOwn(translations,value)?translations[value]:value;
   const total=o=>Object.values(o??{}).reduce((sum,n)=>sum+Number(n),0);
   const used=m=>Object.values(m.hours??{}).reduce((sum,o)=>sum+total(o),0);
   const capacity=s=>s.staff.reduce((sum,p)=>sum+total(p.capacity),0);
@@ -230,17 +1191,18 @@ function createCore(){
   const integer=x=>Number.isInteger(x)&&x>=0;
   const invalid=()=>Object.assign(new Error("invalid_response"),{code:"invalid_response"});
   function checkRun(r){
-    if(!r||typeof r.run_id!=="string"||!integer(r.revision)||!["open","approved"].includes(r.status)||!roleOk(r.my_role)||!r.scenario||!Array.isArray(r.proposals)||!r.proposals.length)throw invalid();
+    if(!r||r.plans_visible===false||r.mode==="human_first"||typeof r.run_id!=="string"||!integer(r.revision)||!["open","approved"].includes(r.status)||!roleOk(r.my_role)||!r.scenario||!Array.isArray(r.proposals)||!r.proposals.length)throw invalid();
     const s=r.scenario;
-    if(typeof s.id!=="string"||typeof s.title!=="string"||typeof s.event!=="string"||!integer(s.budget)||!Array.isArray(s.staff)||!s.staff.length||!Array.isArray(s.tasks)||!s.tasks.length||!Array.isArray(s.windows)||!s.windows.length||!s.windows.every(integer))throw invalid();
+    if(!ids.includes(s.id)||JSON.stringify(s.windows)!==JSON.stringify(s.id==="week-01"?[1]:[1,2])||typeof s.title!=="string"||typeof s.event!=="string"||!integer(s.budget)||!Array.isArray(s.staff)||!s.staff.length||!Array.isArray(s.tasks)||!s.tasks.length||!Array.isArray(s.windows)||!s.windows.length||!s.windows.every(integer))throw invalid();
     if(s.staff.some(x=>typeof x.id!=="string"||typeof x.name!=="string"||!x.capacity||s.windows.some(w=>!integer(x.capacity[w])))||s.tasks.some(x=>typeof x.id!=="string"||typeof x.title!=="string"||!["teaching","research","mentoring"].includes(x.area)||!integer(x.hours)||!integer(x.cost)||!s.windows.includes(x.due)||typeof x.priority!=="boolean"||!Array.isArray(x.eligible)||!x.eligible.every(id=>s.staff.some(v=>v.id===id))))throw invalid();
     const taskIds=new Set(s.tasks.map(x=>x.id)),staffIds=new Set(s.staff.map(x=>x.id));
-    if(taskIds.size!==s.tasks.length||staffIds.size!==s.staff.length||new Set(r.proposals.map(x=>x.plan_id)).size!==r.proposals.length)throw invalid();
+    if(taskIds.size!==s.tasks.length||staffIds.size!==5||s.staff.length!==5||!["P1","P2","P3","P4","P5"].every(id=>staffIds.has(id))||new Set(r.proposals.map(x=>x.plan_id)).size!==r.proposals.length)throw invalid();
     for(const p of r.proposals){
       const m=p.metrics;
-      if(!["A","B","C"].includes(p.plan_id)||typeof p.title!=="string"||typeof p.reason!=="string"||!Array.isArray(p.assignments)||p.assignments.some(a=>!taskIds.has(a.task_id)||!staffIds.has(a.staff_id)||!s.windows.includes(a.window))||!m||!integer(m.spent)||!m.hours||!m.completed||!["teaching","research","mentoring"].every(k=>integer(m.completed[k]))||!Array.isArray(m.deferred)||!Array.isArray(m.late)||![...m.deferred,...m.late].every(id=>taskIds.has(id))||!integer(m.priority_total)||!integer(m.priority_ontime)||!Number.isFinite(m.spread_pp)||s.staff.some(x=>!m.hours[x.id]||s.windows.some(w=>!integer(m.hours[x.id][w]))))throw invalid();
+      if(!["A","B"].includes(p.plan_id)||typeof p.title!=="string"||typeof p.reason!=="string"||!Array.isArray(p.assignments)||p.assignments.some(a=>!taskIds.has(a.task_id)||!staffIds.has(a.staff_id)||!s.windows.includes(a.window))||!m||!integer(m.spent)||!m.hours||!m.completed||!["teaching","research","mentoring"].every(k=>integer(m.completed[k]))||!Array.isArray(m.deferred)||!Array.isArray(m.late)||![...m.deferred,...m.late].every(id=>taskIds.has(id))||!integer(m.priority_total)||!integer(m.priority_ontime)||!Number.isFinite(m.spread_pp)||s.staff.some(x=>!m.hours[x.id]||s.windows.some(w=>!integer(m.hours[x.id][w]))))throw invalid();
+      const groups=groupsFor(s.id);if(!m.groups||Object.keys(m.groups).sort().join(",")!==[...groups].sort().join(",")||groups.some(k=>!m.groups[k]||!integer(m.groups[k].total)||!integer(m.groups[k].ontime)||m.groups[k].total!==3||m.groups[k].ontime>m.groups[k].total)||!integer(m.qualified_count)||!integer(m.overloaded_count)||!integer(m.priority_assigned)||m.priority_assigned>m.priority_total||m.priority_ontime>m.priority_assigned||m.qualified_count>p.assignments.length||(s.id==="grant-01"?typeof m.grant_ready!=="boolean"||m.grant_ready!==(m.groups.G.ontime===3):m.grant_ready!==null))throw invalid();
     }
-    if(!r.proposals.some(p=>p.plan_id==="A")||!r.proposals.some(p=>p.plan_id==="B")||(s.id==="week-01"&&r.proposals.some(p=>p.plan_id==="C")))throw invalid();
+    if(r.proposals.length!==2||!r.proposals.some(p=>p.plan_id==="A")||!r.proposals.some(p=>p.plan_id==="B")||(s.id==="week-01"&&r.proposals.some(p=>p.plan_id==="C")))throw invalid();
     if(r.status==="approved"&&(!r.result||!r.proposals.some(p=>p.plan_id===r.result.plan_id)))throw invalid();
     return r;
   }
@@ -255,7 +1217,7 @@ function createCore(){
       return data;
     }
     return {async read(id){if(!uuidOk(id))throw Object.assign(new Error("not_found"),{status:404,code:"not_found"});const r=checkRun(await request("/runs/"+encodeURIComponent(id)));if(r.run_id.toLowerCase()!==id.toLowerCase())throw invalid();return r},
-      async create(id){const r=checkRun(await request("/runs",{scenario_id:id}));if(!uuidOk(r.run_id)||r.scenario.id!==id)throw invalid();return r},
+      async create(id){if(!ids.includes(id))throw Object.assign(new Error("not_found"),{status:404,code:"not_found"});const r=checkRun(await request("/runs",{scenario_id:id}));if(!uuidOk(r.run_id)||r.scenario.id!==id)throw invalid();return r},
       async initial(id){if(id!==null)return {run:await this.read(id)};
         const [me,raw]=await Promise.all([request("/me"),request("/scenarios")]);
         const list=Array.isArray(raw)?raw:raw.scenarios;
@@ -272,31 +1234,31 @@ function createCore(){
     for(let d=1;d<=days&&out.length<staffNames.length;d++){const w=new Date(Date.UTC(year,month,d)).getUTCDay();if(w>=1&&w<=5)out.push({day:d,id:staffNames[out.length][0]})}
     return out;
   }
-  return {staffNames,rows,names,reasons,scenarios,event,fixture,total,used,capacity,checkRun,api,monthInfo,roster};
+  return {staffNames,rows,names,reasons,ids,groupsFor,translate,fixture,demoCatalog,total,used,capacity,checkRun,api,monthInfo,roster};
 }
 const DepartmentCore=createCore();
 if(typeof module!=="undefined"&&module.exports)module.exports=DepartmentCore;else globalThis.DepartmentCore=DepartmentCore;
 </script>
-<script id="s2-app-source">
-/* S2: UI, bilingual calendar and illustrative roster */
+<script id="s3-app-source">
+/* S3.1: API catalogue and server-metric dashboard */
 (function boot(){
   "use strict";
   const C=globalThis.DepartmentCore,$=id=>document.getElementById(id);
   const copy={
-    brand:["Віртуальна кафедра","Virtual Department"],subtitle:["Спільна дошка управлінських рішень","Shared decision-making board"],
+    overview:["Огляд","Overview"],catalogNav:["Сценарії","Scenarios"],analytics:["Аналітика A/B","A/B analytics"],timeline:["Хронологія завдань","Task timeline"],matrix:["Матриця компетентностей","Competency matrix"],calendarNav:["Календар і наряди","Calendar & duty"],teamNav:["Команда","Team"],taskNav:["Завдання","Tasks"],negNav:["Переговори","Negotiations"],nav:["Навігація","Navigation"],startRun:["Створити спробу","Create run"],newRun:["Нова спроба","New run"],demoScenario:["Сценарій макета","Demo scenario"],demoDescription:["Еталонні знімки · без API та збереження","Reference snapshots · no API or persistence"],mockS2:["Макет S2","S2 demo"],catalogEmpty:["Каталог доступний, але підтримуваних сценаріїв немає.","Catalogue is available, but has no supported scenarios."],sourceMetrics:["Показники сервера · без перерахунку стратегій","Server metrics · no strategy recalculation"],sourceDemo:["Еталонні показники · синтетичний макет","Reference metrics · synthetic demo"],optional:["Додаткове","Optional"],required:["Пріоритетне","Priority"],due:["Строк","Due"],assigned:["Призначено","Assigned"],notAssigned:["Не призначено","Not assigned"],grantReady:["Грант готовий","Grant ready"],grantNotReady:["Грант не готовий","Grant not ready"],exams:["Екзамени E1–E3","Exams E1–E3"],grant:["Заявка G1–G3","Grant G1–G3"],course:["Дисципліна N1–N3","Course N1–N3"],science:["Дослідження S1–S3","Research S1–S3"],qualified:["Відповідність компетентностей","Qualified assignments"],overloaded:["Перевантажено","Overloaded"],eligibleYes:["Допуск","Eligible"],eligibleNo:["Немає допуску","Not eligible"],timelineDesc:["Строки й фактичні вікна призначень за знімком. Це не календарні дати.","Deadlines and assigned windows from the snapshot. These are not calendar dates."],matrixDesc:["Допуски з каталогу. ✓ — дозволено, — — не дозволено.","Catalogue eligibility. ✓ allowed, — not allowed."],selectedPlan:["Обраний план","Selected plan"],onTimePriority:["Пріоритетні вчасно","Priorities on time"],brand:["Віртуальна кафедра","Virtual Department"],subtitle:["Спільна дошка управлінських рішень","Shared decision-making board"],
     demo:["Макет · без збереження","Demo · no persistence"],live:["Режим HTTP API","HTTP API mode"],openDemo:["Відкрити макет","Open demo"],openLive:["Перейти до API","Open API mode"],
     language:["Мова","Language"],loading:["Завантаження даних…","Loading data…"],scenario:["Сценарій","Scenario"],choose:["Оберіть сценарій","Choose a scenario"],start:["Почати тиждень","Start week"],askHead:["Відкрийте посилання на спробу від завідувача.","Open a run link shared by the head."],
     error:["Не вдалося отримати дані","Unable to retrieve data"],retry:["Повторити читання","Retry reading"],checkCreate:["Статус створення невідомий. Не створюйте повторну спробу без перевірки у завідувача.","Creation status is unknown. Check with the head before creating another run."],login:["Потрібен вхід до спільної системи.","Sign in to the shared system."],forbidden:["Ваша роль не має дозволу на цю дію.","Your role does not permit this action."],notFound:["Спробу не знайдено. Перевірте посилання.","Run not found. Check the link."],unavailable:["Сервер недоступний. Реальні дані не замінено макетом.","Server unavailable. Live data has not been replaced by demo data."],invalid:["Сервер повернув дані не за контрактом v2.","Server response does not match the v2 contract."],generic:["Запит не виконано.","Request failed."],
     role:["Роль","Role"],head:["Завідувач","Department head"],education:["Навчальна робота","Education"],researchRole:["Наукова робота","Research"],run:["Спроба","Run"],revision:["Версія","Revision"],status:["Стан","Status"],open:["Відкрита","Open"],approved:["Затверджена","Approved"],presence:["Присутність","Presence"],none:["Немає","None"],notConnected:["Не підключено","Not connected"],deadline:["Найближчий строк: вікно","Earliest deadline: window"],priority:["Пріоритетні роботи","Priority tasks"],
     team:["Команда","Team"],people:["працівників","staff"],time:["Час","Time"],budget:["Бюджет","Budget"],ontime:["Вчасно","On time"],reserve:["резерв","remaining"],need:["потреба","required"],hour:["год","h"],unit:["од.","units"],deferred:["Відкладено","Deferred"],late:["Запізнення","Late"],teaching:["Навчання","Teaching"],research:["Наука","Research"],mentoring:["Консультації","Mentoring"],plans:["01 · Порівняйте стратегії","01 · Compare strategies"],board:["02 · Дошка завдань","02 · Task board"],staff:["03 · Команда кафедри","03 · Department team"],selected:["Обрано","Selected"],preview:["Переглянути","Preview"],plan:["План","Plan"],window:["Вікно","Window"],noTasks:["Без завдань","No tasks"],spread:["Розмах навантаження","Workload spread"],pp:["в.п.","pp"],competence:["Допустимі виконавці","Eligible staff"],source:["Пояснення сервера (оригінал)","Server explanation (original)"],noPlan:["Немає плану для перегляду.","No plan to preview."],
     negotiations:["04 · Переговори","04 · Negotiations"],chat:["Переговори зі співробітниками","Staff negotiations"],chatLater:["Перехід до чату — S4; приватні репліки тут не відображаються.","Chat link — S4; private messages are not displayed here."],recommend:["05 · Рекомендації та рішення","05 · Recommendations and decision"],positionsLater:["Зміна рекомендацій та затвердження — S6.","Editing recommendations and approval — S6."],notSubmitted:["Рекомендацію не подано.","No recommendation submitted."],final:["Остаточне рішення","Final decision"],notApproved:["Не затверджено","Not approved"],
-    calendar:["06 · Академічний календар","06 · Academic calendar"],calendarDesc:["2026–2028 · інформаційний календар; модельні вікна не прив’язані до дат.","2026–2028 · reference calendar; model windows are not mapped to dates."],year:["Рік","Year"],month:["Місяць","Month"],day:["Обрана дата","Selected date"],duty:["07 · Графік нарядів","07 · Duty roster"],dutyDesc:["Синтетичний приклад · не фактичний графік. Не впливає на години, бюджет чи БД.","Synthetic example · not a real roster. Does not affect hours, budget or database."],dutyKind:["Адміністративне чергування (приклад)","Administrative duty (example)"],noDuty:["На обрану дату приклад наряду не заплановано.","No sample duty scheduled on the selected date."],showAll:["Графік на місяць","Monthly roster"],footer:["Academic Strategy Board · S2 · синтетичний календар і наряди. Дані спроби — лише з API у робочому режимі.","Academic Strategy Board · S2 · synthetic calendar and roster. In live mode, run data comes only from the API."]
+    calendar:["06 · Академічний календар","06 · Academic calendar"],calendarDesc:["2026–2028 · інформаційний календар; модельні вікна не прив’язані до дат.","2026–2028 · reference calendar; model windows are not mapped to dates."],year:["Рік","Year"],month:["Місяць","Month"],day:["Обрана дата","Selected date"],duty:["07 · Графік нарядів","07 · Duty roster"],dutyDesc:["Синтетичний приклад · не фактичний графік. Не впливає на години, бюджет чи БД.","Synthetic example · not a real roster. Does not affect hours, budget or database."],dutyKind:["Адміністративне чергування (приклад)","Administrative duty (example)"],noDuty:["На обрану дату приклад наряду не заплановано.","No sample duty scheduled on the selected date."],showAll:["Графік на місяць","Monthly roster"],footer:["Academic Strategy Board · S3.1 · синтетичний календар і наряди. Дані спроби — лише з API у робочому режимі.","Academic Strategy Board · S3.1 · synthetic calendar and roster. In live mode, run data comes only from the API."]
   };
   let lang="uk";try{if(localStorage.getItem("department-language")==="en")lang="en"}catch{}
   const q=new URLSearchParams(location.search);
   const mock=!q.has("run")&&(location.protocol==="file:"||q.get("mode")==="mock");
   const api=C.api(fetch.bind(globalThis));
-  let run=mock?C.fixture():null,selected="A",role=run?.my_role??null,catalog=[],busy=false,err=null,uncertain=false;
+  let run=mock?C.fixture(q.get("scenario")??"week-01"):null,selected="A",role=run?.my_role??null,catalog=[],busy=false,err=null,uncertain=false,chosenScenario="week-01";
   let year=2027,month=0,day=1;
   const t=k=>copy[k]?.[lang==="en"?1:0]??k;
   const pair=p=>p?.[lang==="en"?1:0];
@@ -307,26 +1269,31 @@ if(typeof module!=="undefined"&&module.exports)module.exports=DepartmentCore;els
   const monthName=(y,m)=>new Intl.DateTimeFormat(lang==="en"?"en-GB":"uk-UA",{month:"long",timeZone:"UTC"}).format(new Date(Date.UTC(y,m,1)));
   const text=(id,value)=>{$(id).textContent=value};
   const translateExact=(value,entry)=>lang==="en"&&entry&&value===entry[0]?entry[1]:value;
-  const scName=s=>translateExact(s.title,C.scenarios[s.id]);
-  const staffName=(p,known=true)=>known?translateExact(p.name,C.staffNames.find(x=>x[0]===p.id)?.slice(1,3)):p.name;
-  const taskName=(p,known)=>known?translateExact(p.title,C.rows.find(x=>x[0]===p.id)?.slice(1,3)):p.title;
+  const scName=s=>C.translate(s.title,lang);
+  const staffName=p=>C.translate(p.name,lang);
+  const taskName=p=>C.translate(p.title,lang);
   const statusKey=s=>s==="approved"?"approved":"open";
   const areas=[["teaching","#275fb6"],["research","#7952a1"],["mentoring","#207656"]];
   const chip=s=>`<span class="chip">${esc(s)}</span>`;
-  function planName(p){return run?.scenario.id==="week-01"?translateExact(p.title,C.names[p.plan_id]):p.title}
-  function planReason(p){return run?.scenario.id==="week-01"?translateExact(p.reason,C.reasons[p.plan_id]):p.reason}
+  function planName(p){return C.translate(p.title,lang)}
+  function planReason(p){return C.translate(p.reason,lang)}
   function note(n){
     if(lang==="uk")return n.text;
     const tr={"Бюджет вичерпано.":"Budget exhausted.","P1 і P2 не мають вільних годин.":"P1 and P2 have no hours remaining.","P2: 0 год, P3: 2 год; потрібно 6.":"P2: 0 h, P3: 2 h; 6 h required.","P4: 2 год резерву; потрібно 4. Приймає P5.":"P4: 2 h remaining; 4 h required. P5 accepts."};
     const extra={"P4: 2 год резерву; потрібно 4. На відмові бюджет не списано.":"P4: 2 h remaining; 4 h required. No budget deducted on refusal.","P5 приймає R3: 4 год, 3 із 5 доступних од. Залишок бюджету 2.":"P5 accepts R3: 4 h, 3 of 5 available units. Budget remaining: 2."};return tr[n.text]??extra[n.text]??`${t("source")}: ${n.text}`;
   }
   function renderStatic(){
-    document.documentElement.lang=lang;document.title=t("brand")+" — S2";
+    document.documentElement.lang=lang;document.title=t("brand")+" — S3.1";
     document.querySelectorAll("[data-i18n]").forEach(el=>el.textContent=t(el.dataset.i18n));
     document.querySelectorAll("[data-lang]").forEach(el=>el.setAttribute("aria-pressed",String(el.dataset.lang===lang)));
     text("mode",t(mock?"demo":"live"));$("mode").classList.toggle("mock",mock);
     $("switch-mode").textContent=t(mock?"openLive":"openDemo");$("switch-mode").hidden=location.protocol==="file:"||q.has("run")||new URLSearchParams(location.search).has("run");
     $("switch-mode").href=mock?"?mode=live":"?mode=mock";
+    $("demo-s2").hidden=!mock;$("demo-s2").href="./s2/index.html?mode=mock";
+    $("new-run").hidden=mock||!run||run.my_role!=="head";$("new-run").href=location.pathname;
+    $("demo-picker").hidden=!mock;
+    if(mock){$("demo-select").innerHTML=C.demoCatalog().map(s=>`<option value="${esc(s.id)}">${esc(scName(s))}</option>`).join("");$("demo-select").value=run.scenario.id;}
+    $("nav").querySelectorAll("[data-needs-run]").forEach(a=>a.hidden=!run||!!err||busy);
   }
   function renderGate(){
     $("gate").hidden=mock||(!busy&&!err&&!!run);
@@ -344,10 +1311,13 @@ if(typeof module!=="undefined"&&module.exports)module.exports=DepartmentCore;els
     if(err&&!busy&&!uncertain){const b=document.createElement("button");b.type="button";b.className="primary";b.textContent=t("retry");b.onclick=load;$("gate-body").append(b)}
     if(!busy&&!err&&role==="head"&&!run){
       const select=document.createElement("select");select.id="scenario-select";select.setAttribute("aria-label",t("scenario"));
-      const allowed=catalog.filter(s=>s.id==="week-01");
-      if(!allowed.length)msg.textContent=lang==="en"?"Control week is not available in the server catalogue.":"Контрольний тиждень відсутній у каталозі сервера.";
-      for(const s of allowed){const o=document.createElement("option");o.value=s.id;o.textContent=scName(s);select.append(o)}
-      const b=document.createElement("button");b.className="primary";b.type="button";b.textContent=t("start");b.disabled=!allowed.length;b.onclick=()=>create(select.value);$("gate-body").append(select,b);
+      const allowed=catalog.filter(s=>C.ids.includes(s.id));
+      if(!allowed.length)msg.textContent=t("catalogEmpty");
+      if(!allowed.some(s=>s.id===chosenScenario))chosenScenario=allowed[0]?.id??"";
+      const list=document.createElement("div");list.className="catalog-grid";
+      for(const s of allowed){const o=document.createElement("option");o.value=s.id;o.textContent=scName(s);select.append(o);const card=document.createElement("button");card.type="button";card.className="catalog-card";card.dataset.scenario=s.id;card.setAttribute("aria-pressed",String(s.id===chosenScenario));card.innerHTML=`<small>${esc(s.id)}</small><strong>${esc(scName(s))}</strong><span>${esc(C.translate(s.event,lang))}</span>`;card.onclick=()=>{chosenScenario=s.id;renderGate();$("gate-body").querySelector(`[data-scenario="${s.id}"]`)?.focus()};list.append(card)}
+      select.value=chosenScenario;select.onchange=()=>{chosenScenario=select.value;renderGate();$("scenario-select")?.focus()};
+      const b=document.createElement("button");b.className="primary";b.id="start-run";b.type="button";b.textContent=t("startRun");b.disabled=!allowed.length;b.onclick=()=>create(chosenScenario);$("gate-body").append(list,select,b);
     }
   }
   function renderBoard(){
@@ -356,7 +1326,7 @@ if(typeof module!=="undefined"&&module.exports)module.exports=DepartmentCore;els
     if(!p){text("summary",t("noPlan"));return}
     selected=p.plan_id;
     const m=p.metrics,cap=C.capacity(s),used=C.used(m),totalHours=s.tasks.reduce((n,x)=>n+x.hours,0),totalCost=s.tasks.reduce((n,x)=>n+x.cost,0);
-    text("scenario-id",s.id+" · "+scName(s));text("scenario-title",known?translateExact(s.event,C.event):s.event);
+    text("scenario-id",s.id+" · "+scName(s));text("scenario-title",C.translate(s.event,lang));
     text("scenario-info",`${t("deadline")} ${Math.min(...s.tasks.map(x=>x.due))} · ${t("priority")}: ${s.tasks.filter(x=>x.priority).length}`);
     text("role",`${t("role")}: ${roleName(run.my_role)} (${run.my_role})`);
     text("run-info",`${t("run")}: ${run.run_id} · ${t("revision")}: ${run.revision} · ${t("status")}: ${t(statusKey(run.status))}`);
@@ -364,19 +1334,22 @@ if(typeof module!=="undefined"&&module.exports)module.exports=DepartmentCore;els
     $("metrics").innerHTML=[[t("team"),s.staff.length,t("people")],[t("time"),`${used}/${cap}`,`${t("reserve")} ${cap-used} ${t("hour")} · ${t("need")} ${totalHours}`],[t("budget"),`${m.spent}/${s.budget}`,`${t("reserve")} ${s.budget-m.spent} ${t("unit")} · ${t("need")} ${totalCost}`],[t("ontime"),`${m.priority_ontime}/${m.priority_total}`,`${t("deferred")} ${m.deferred.length} · ${t("late")} ${m.late.length}`]].map(([n,v,d])=>`<div class="metric"><small>${esc(n)}</small><strong>${esc(v)}</strong><small>${esc(d)}</small></div>`).join("");
     $("plans").innerHTML=run.proposals.map(o=>{
       const a=o.metrics;
-      return `<button type="button" class="plan" data-plan="${esc(o.plan_id)}" aria-pressed="${o.plan_id===selected}"><div class="row"><span class="name">${esc(o.plan_id+" · "+planName(o))}</span><span class="sel">${esc(o.plan_id===selected?"✓ "+t("selected"):t("preview"))}</span></div><small>${esc(planReason(o))}</small><div class="plan-stats">${areas.map(([k])=>`<div><span>${esc(t(k))}</span><b>${esc(a.completed[k]??0)}/${s.tasks.filter(x=>x.area===k).length}</b></div>`).join("")}</div><div class="cost">${C.used(a)}/${cap} ${esc(t("hour"))} · ${a.spent}/${s.budget} ${esc(t("unit"))} · ${esc(t("deferred"))} ${a.deferred.length} · ${esc(t("late"))} ${a.late.length}</div></button>`;
+      return `<button type="button" class="plan" data-plan="${esc(o.plan_id)}" aria-pressed="${o.plan_id===selected}"><div class="row"><span class="name">${esc(o.plan_id+" · "+planName(o))}</span><span class="sel">${esc(o.plan_id===selected?"✓ "+t("selected"):t("preview"))}</span></div><small>${esc(planReason(o))}</small><div class="plan-stats">${areas.map(([k])=>`<div><span>${esc(t(k))}</span><b>${esc(a.completed[k]??0)}/${s.tasks.filter(x=>x.area===k).length}</b></div>`).join("")}</div><div class="cost">${C.used(a)}/${cap} ${esc(t("hour"))} · ${a.spent}/${s.budget} ${esc(t("unit"))} · ${esc(t("deferred"))} ${a.deferred.length} · ${esc(t("late"))} ${a.late.length}</div><div class="plan-groups">${C.groupsFor(s.id).map(k=>`<span>${k}: ${esc(a.groups[k].ontime)}/${esc(a.groups[k].total)}</span>`).join("")}${s.id==="grant-01"?`<span class="${a.grant_ready?"good":"warn"}">${esc(t(a.grant_ready?"grantReady":"grantNotReady"))}</span>`:""}</div></button>`;
     }).join("");
     $("plans").querySelectorAll("button").forEach(b=>b.onclick=()=>{selected=b.dataset.plan;renderBoard();$("plans").querySelector(`[data-plan="${selected}"]`)?.focus()});
     text("summary",`${t("plan")} ${selected} · ${m.priority_ontime} ${t("ontime")} · ${m.deferred.length} ${t("deferred")}`);
     $("board").innerHTML=areas.map(([k,c])=>`<section class="lane" style="--category:${c}"><div class="row lane-header"><h3>${esc(t(k))}</h3>${chip(`${m.completed[k]??0}/${s.tasks.filter(x=>x.area===k).length}`)}</div>${s.tasks.filter(x=>x.area===k).map(x=>{
       const a=p.assignments.find(a=>a.task_id===x.id),late=m.late.includes(x.id),deferred=m.deferred.includes(x.id),state=deferred?t("deferred"):late?t("late"):t("ontime");
-      return `<article class="task ${deferred||late?"deferred":""}" data-task="${esc(x.id)}"><div class="row"><small>${esc(x.id)}</small><span class="status">${esc(state+(a?" · "+a.staff_id:""))}</span></div><h3>${esc(taskName(x,known))}</h3><small>${esc(x.hours)} ${esc(t("hour"))} · ${esc(x.cost)} ${esc(t("unit"))} · ${esc(t("window"))} ${esc(x.due)}</small><div class="muted">${esc(t("competence"))}: ${esc(x.eligible.join(", "))}</div>${(p.notes??[]).filter(n=>n.task_id===x.id).map(n=>`<p class="why">${esc(note(n))}</p>`).join("")}</article>`;
+      return `<article class="task ${deferred?"deferred":late?"late":""}" data-task-status="${deferred?"deferred":late?"late":"ontime"}" data-task="${esc(x.id)}"><div class="row"><small>${esc(x.id)}</small><span class="status">${esc(state+(a?" · "+a.staff_id+" / "+t("window")+" "+a.window:""))}</span></div><h3>${esc(taskName(x,known))}</h3><span class="task-priority ${x.priority?"":"optional"}">${esc(t(x.priority?"required":"optional"))}</span><small>${esc(x.hours)} ${esc(t("hour"))} · ${esc(x.cost)} ${esc(t("unit"))} · ${esc(t("due"))}: ${esc(t("window"))} ${esc(x.due)}</small><div class="muted">${esc(t("competence"))}: ${esc(x.eligible.join(", "))}</div>${(p.notes??[]).filter(n=>n.task_id===x.id).map(n=>`<p class="why">${n.staff_id?esc(n.staff_id)+" · ":""}${esc(note(n))}</p>`).join("")}</article>`;
     }).join("")}</section>`).join("");
     $("team").innerHTML=s.staff.map(x=>{
       const limit=C.total(x.capacity),h=C.total(m.hours[x.id]),percent=limit?100*h/limit:0;
-      return `<article class="person" data-staff="${esc(x.id)}"><small>${esc(x.id)}</small><h3>${esc(staffName(x,known))}</h3><div class="assignment">${esc(p.assignments.filter(a=>a.staff_id===x.id).map(a=>a.task_id).join(" · ")||t("noTasks"))}</div><strong>${h}/${limit} ${esc(t("hour"))}</strong><div class="bar" aria-hidden="true"><i style="width:${Math.max(0,Math.min(100,percent))}%"></i></div>${s.windows.map(w=>`<small class="window">${esc(t("window"))} ${esc(w)}: ${esc(m.hours[x.id][w])}/${esc(x.capacity[w])} ${esc(t("hour"))}</small>`).join("")}<small>${fmt(percent)}%</small></article>`;
+      return `<article class="person" data-staff="${esc(x.id)}"><small>${esc(x.id)}</small><h3>${esc(staffName(x,known))}</h3><div class="assignment">${esc(p.assignments.filter(a=>a.staff_id===x.id).map(a=>a.task_id+" / "+t("window")+" "+a.window).join(" · ")||t("noTasks"))}</div><strong>${h}/${limit} ${esc(t("hour"))}</strong><div class="bar" aria-hidden="true"><i style="width:${Math.max(0,Math.min(100,percent))}%"></i></div>${s.windows.map(w=>`<small class="window" data-window="${w}">${esc(t("window"))} ${esc(w)}: ${esc(m.hours[x.id][w])}/${esc(x.capacity[w])} ${esc(t("hour"))}</small>`).join("")}<small>${fmt(percent)}%</small></article>`;
     }).join("");
     text("balance",`${t("spread")}: ${fmt(m.spread_pp)} ${t("pp")}`);
+    renderAnalysis(s,p);
+    renderTimeline(s,p);
+    renderMatrix(s,p);
     const negotiationLabels={explain_only:["Лише пояснення","Explanations only"],ready:["Готові","Ready"],discussing:["Обговорення","Discussing"],awaiting_confirmation:["Очікують підтвердження","Awaiting confirmation"],agreed:["Погоджено","Agreed"],no_agreement:["Без угоди","No agreement"]};
     text("negotiation-status",mock?t("notConnected"):(run.negotiation?.summary||pair(negotiationLabels[run.negotiation?.status])||t("none")));
     for(const r of ["education","research"]){
@@ -384,6 +1357,26 @@ if(typeof module!=="undefined"&&module.exports)module.exports=DepartmentCore;els
       text("rec-"+r,rec?`${rec.plan_id} · ${rec.reason}`:t("notSubmitted"));
     }
     text("final",run.result?`${t("final")}: ${run.result.plan_id} · ${run.result.reason}`:`${t("final")}: ${t("notApproved")}`);
+  }
+
+  function renderAnalysis(s,p){
+    const m=p.metrics,groups=C.groupsFor(s.id),labels={E:"exams",G:"grant",N:"course",S:"science"};
+    text("analytics-source",t(mock?"sourceDemo":"sourceMetrics"));
+    const ratio=(a,b)=>b?Math.max(0,Math.min(100,100*a/b)):0;
+    const bar=(n,d,cls="")=>`<div class="bar ${cls}" aria-hidden="true"><i style="width:${ratio(n,d)}%"></i></div>`;
+    $("group-metrics").innerHTML=groups.map(k=>`<article class="metric" data-group="${k}"><small>${esc(t(labels[k]))}</small><strong>${m.groups[k].ontime}/${m.groups[k].total}</strong>${bar(m.groups[k].ontime,m.groups[k].total)}<small>${esc(t("ontime"))}</small></article>`).join("")+
+      (s.id==="grant-01"?`<article class="metric" id="grant-ready" data-ready="${m.grant_ready}"><small>${esc(t("grant"))}</small><h3 class="${m.grant_ready?"good":"warn"}">${esc(t(m.grant_ready?"grantReady":"grantNotReady"))}</h3><small>G1–G3 · ${esc(t("ontime"))}</small></article>`:"")+
+      `<article class="metric"><small>${esc(t("qualified"))}</small><strong>${m.qualified_count}/${p.assignments.length}</strong><small>${esc(t("overloaded"))}: ${m.overloaded_count}</small></article>`;
+    $("comparison").innerHTML=[["onTimePriority",x=>x.priority_ontime,x=>x.priority_total],["budget",x=>x.spent,()=>s.budget],["time",x=>C.used(x),()=>C.capacity(s)],["spread",x=>x.spread_pp,()=>100]].map(([key,num,den])=>`<article class="chart-card"><h3>${esc(t(key))}</h3>${run.proposals.map(o=>`<div class="chart-row"><div class="row"><small>${esc(o.plan_id)}</small><b>${fmt(num(o.metrics))}${key==="spread"?" "+t("pp"):"/"+fmt(den(o.metrics))}</b></div>${bar(num(o.metrics),den(o.metrics),o.plan_id==="B"?"bar-b":"")}</div>`).join("")}</article>`).join("");
+  }
+  function renderTimeline(s,p){
+    $("timeline-grid").innerHTML=s.tasks.map(x=>{
+      const a=p.assignments.find(v=>v.task_id===x.id),state=p.metrics.deferred.includes(x.id)?"deferred":p.metrics.late.includes(x.id)?"late":"ontime";
+      return `<article class="time-row" data-timeline-task="${esc(x.id)}"><div class="time-label"><strong>${esc(x.id+" · "+taskName(x))}</strong><small>${esc(t(state))} · ${esc(t(x.priority?"required":"optional"))}</small></div><div class="time-slots" style="--windows:${s.windows.length}">${s.windows.map(w=>`<div class="time-slot ${a?.window===w?state:""}"><small>${esc(t("window"))} ${w}</small>${x.due===w?`<span class="deadline-marker">${esc(t("due"))}</span>`:""}${a?.window===w?`<b>${esc(a.staff_id)}</b>`:""}${!a&&w===s.windows[0]?`<small>${esc(t("notAssigned"))}</small>`:""}</div>`).join("")}</div></article>`;
+    }).join("");
+  }
+  function renderMatrix(s,p){
+    $("competency").innerHTML=`<table class="matrix-table"><thead><tr><th scope="col">${esc(t("taskNav"))}</th>${s.staff.map(x=>`<th scope="col" title="${esc(staffName(x))}">${esc(x.id)}</th>`).join("")}</tr></thead><tbody>${s.tasks.map(x=>`<tr><th scope="row" title="${esc(taskName(x))}">${esc(x.id)}${x.priority?"":"*"}</th>${s.staff.map(v=>{const ok=x.eligible.includes(v.id),assigned=p.assignments.some(a=>a.task_id===x.id&&a.staff_id===v.id);return `<td class="${assigned?"matrix-assigned":ok?"matrix-yes":"matrix-no"}" aria-label="${esc(t(ok?"eligibleYes":"eligibleNo")+(assigned?", "+t("assigned"):""))}">${ok?"✓":"—"}${assigned?" •":""}</td>`}).join("")}</tr>`).join("")}</tbody></table>`;
   }
   function renderCalendar(){
     $("year").innerHTML=[2026,2027,2028].map(y=>`<option value="${y}">${y}</option>`).join("");$("year").value=String(year);
@@ -409,14 +1402,16 @@ if(typeof module!=="undefined"&&module.exports)module.exports=DepartmentCore;els
     catch(e){err=e;run=null}finally{busy=false;render()}
   }
   async function create(id){
-    if(mock||busy||role!=="head"||id!=="week-01"||uncertain)return;busy=true;err=null;renderGate();
+    if(mock||busy||role!=="head"||!C.ids.includes(id)||!catalog.some(s=>s.id===id)||uncertain)return;busy=true;err=null;renderGate();
     try{const r=await api.create(id);const u=new URL(location.href);u.searchParams.set("run",r.run_id);u.searchParams.delete("mode");history.replaceState(null,"",u);run=r;role=r.my_role;selected=r.proposals[0].plan_id}
     catch(e){err=e;uncertain=!e.status||e.status>=500}finally{busy=false;render()}
   }
   document.querySelectorAll("[data-lang]").forEach(b=>b.onclick=()=>{lang=b.dataset.lang;try{localStorage.setItem("department-language",lang)}catch{}render()});
+  $("demo-select").onchange=e=>{if(!mock)return;run=C.fixture(e.target.value);selected="A";if(location.protocol!=="file:"){const u=new URL(location.href);u.searchParams.set("mode","mock");u.searchParams.set("scenario",run.scenario.id);history.replaceState(null,"",u)}render()};
   $("year").onchange=e=>{year=Number(e.target.value);renderCalendar()};
   $("month").onchange=e=>{month=Number(e.target.value);renderCalendar()};
   render();if(!mock)load();
 })();
 </script>
-<!-- S2-JS-END --></body></html>
+<!-- S3-JS-END -->
+</body></html>
