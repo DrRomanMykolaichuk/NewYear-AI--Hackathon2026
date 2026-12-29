@@ -1,15 +1,17 @@
-"""Приватний запуск S3.2 з кореня репозиторію: python -m uvicorn agents.app:app."""
+"""Приватний запуск S4 з кореня репозиторію: python -m uvicorn agents.app:app."""
 
 import os
 from contextlib import asynccontextmanager
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, FastAPI, HTTPException, Request
+from fastapi import APIRouter, Depends, FastAPI, HTTPException, Request, Response
 from fastapi.exceptions import RequestValidationError
-from fastapi.responses import JSONResponse
+from fastapi.responses import FileResponse, HTMLResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import TypeAdapter, ValidationError
 
+from .coach import provider, suggest_question
+from .dialogue import Dialogue, Submission, respond
 from .evaluation import InvalidPlan, validate_plan
 from .gateway import ROOT, StdioTools, ToolError, server_parameters
 from .manual import check_versions, manual_plan, preview, require_plans_visible, verify_draft
@@ -64,7 +66,7 @@ def create_app(*, role: Role | None = None, tools: StdioTools | None = None) -> 
         finally:
             await client.close()
 
-    app = FastAPI(title="Віртуальна кафедра · S3.2", lifespan=lifespan)
+    app = FastAPI(title="Віртуальна кафедра · S4", lifespan=lifespan)
     api = APIRouter(prefix="/api/v2")
 
     @app.middleware("http")
@@ -214,11 +216,57 @@ def create_app(*, role: Role | None = None, tools: StdioTools | None = None) -> 
         if (
             result.mode != run.mode or result.scenario != run.scenario
             or result.revision != run.revision + 1 or result.manual.status != "fixed"
-            or result.manual.source != draft.source or result.proposals[-1] != candidate
-            or (run.plans_visible and result.proposals[:2] != run.proposals)
+            or result.manual.source != draft.source or result.proposals[2] != candidate
+            or (run.plans_visible and [p for p in result.proposals if p.plan_id != "D"] != run.proposals)
         ):
             raise ToolError()
         return view(result)
+
+    async def chat_run(run_id: UUID) -> Run:
+        if role != "head":
+            raise HTTPException(403, "forbidden")
+        run = await load_run(run_id)
+        require_plans_visible(run)
+        return run
+
+    @app.get("/chat", include_in_schema=False)
+    async def chat_page(run: UUID):
+        await chat_run(run)
+        template = (ROOT / "agents" / "chat.html").read_text(encoding="utf-8")
+        return HTMLResponse(template.replace("__RUN__", str(run)), headers={
+            "Content-Security-Policy": "default-src 'self'; object-src 'none'; frame-ancestors 'none'; base-uri 'none'",
+            "Referrer-Policy": "no-referrer",
+        })
+
+    @app.get("/chat/{asset}", include_in_schema=False)
+    async def chat_assets(asset: str, run: UUID):
+        if asset not in ("chat.css", "chat.js"):
+            raise HTTPException(404, "not_found")
+        await chat_run(run)
+        return FileResponse(ROOT / "agents" / asset)
+
+    async def read_chat(run: Run) -> Dialogue:
+        dialog = await read_model(Dialogue, "get_dialogue", "dialogue",
+                                  run_id=str(run.run_id), actor_role=role)
+        return dialog.verify(run)
+
+    @api.get("/runs/{run_id}/chat")
+    async def get_chat(response: Response, run: Run = Depends(chat_run)) -> Dialogue:
+        response.headers["X-Chat-Provider"] = provider()
+        return await read_chat(run)
+
+    @api.post("/runs/{run_id}/chat/messages")
+    async def message(body: Submission, response: Response, run: Run = Depends(chat_run)) -> Dialogue:
+        dialog = await read_chat(run)
+        if dialog.repeated(body):
+            return dialog
+        turn = respond(run, dialog, body)
+        response.headers["X-Chat-Provider"] = await suggest_question(turn, body)
+        # За час відповіді моделі версія могла змінитись. Остаточна звірка в MCP.
+        saved = await read_model(Dialogue, "append_turn", "dialogue", **turn.arguments(body))
+        if saved.run_id != run.run_id or saved.revision <= run.revision or not saved.repeated(body):
+            raise ToolError()
+        return saved
 
     api.include_router(board)
     app.include_router(api)

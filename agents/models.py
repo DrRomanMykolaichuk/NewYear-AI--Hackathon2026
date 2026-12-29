@@ -1,4 +1,4 @@
-"""Дані S3.2 на межі HTTP і MCP. Чернетка не входить у спільну відповідь."""
+"""Публічні дані спроби й приватна чернетка. Моделі чату відокремлені."""
 
 from typing import Annotated, Literal
 from uuid import UUID
@@ -118,7 +118,7 @@ class Metrics(Model):
 
 
 class Plan(Model):
-    plan_id: Literal["A", "B", "D"]
+    plan_id: Literal["A", "B", "C", "D"]
     title: Name
     reason: Name
     assignments: list[Assignment] = Field(min_length=1)
@@ -128,7 +128,8 @@ class Plan(Model):
 
 class Negotiation(Model):
     base_plan_id: PlanId | None
-    status: Literal["explain_only", "ready"]
+    status: Literal["explain_only", "ready", "discussing", "awaiting_confirmation",
+                    "agreed", "no_agreement"]
     summary: str
     accepted_count: Number
 
@@ -203,12 +204,19 @@ class Run(Model):
         ids = ["A", "B"] if visible else []
         if fixed:
             ids.append("D")
+        n = self.negotiation
+        if n.status == "agreed":
+            ids.append("C")
         if [p.plan_id for p in self.proposals] != ids:
             raise ValueError("Unexpected public plans")
         expected = "explain_only" if self.scenario.id == "week-01" else "ready"
-        n = self.negotiation
-        if n.status != expected or n.base_plan_id is not None or n.summary or n.accepted_count:
-            raise ValueError("Unexpected initial negotiation state")
+        if not visible or self.revision == 0 or expected == "explain_only" or n.status in ("ready", "explain_only"):
+            if n.status != expected or n.base_plan_id is not None or n.summary or n.accepted_count:
+                raise ValueError("Unexpected initial negotiation state")
+        elif n.base_plan_id is None or (n.status == "agreed" and not n.accepted_count):
+            raise ValueError("Missing base or agreement")
+        elif n.status == "no_agreement" and n.accepted_count:
+            raise ValueError("Conflicting negotiation state")
         return self
 
 
