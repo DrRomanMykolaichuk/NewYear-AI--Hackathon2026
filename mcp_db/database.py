@@ -267,3 +267,70 @@ class Store:
             if error:
                 return {"ok": False, "error": error}
             return {"ok": True, "dialogue": self._dialogue_view(cur, state)}
+
+
+    def append_turn(self, run_id, expected_revision, actor_role, turn_id,
+                    input, replies, dialogue_state, candidate):
+        """Persist a validated turn; agreement validation is added separately."""
+        with self.pg.connect(DATABASE) as conn, conn.cursor(row_factory=dict_row) as cur:
+            state, error = self._dialogue_access(cur, run_id, actor_role, lock=True)
+            if error:
+                return {"ok": False, "error": error}
+            rid = state["run_id"]
+            if not isinstance(turn_id, str) or not turn_id.strip():
+                return {"ok": False, "error": "invalid_input"}
+            if not isinstance(input, dict) or set(input) != {"recipient", "text"}:
+                return {"ok": False, "error": "invalid_input"}
+            if input["recipient"] not in ("all", "P1", "P2", "P3", "P4", "P5"):
+                return {"ok": False, "error": "invalid_input"}
+            if not isinstance(input["text"], str) or not 1 <= len(input["text"].strip()) <= 1000:
+                return {"ok": False, "error": "invalid_input"}
+            previous = cur.execute("SELECT input FROM turns WHERE run_id=%s AND turn_id=%s",
+                                   (rid, turn_id)).fetchone()
+            if previous is not None:
+                if previous["input"] != input:
+                    return {"ok": False, "error": "duplicate_turn"}
+                return {"ok": True, "dialogue": self._dialogue_view(cur, state)}
+            if state["status"] != "open" or state["negotiation"]["status"] in ("agreed", "no_agreement"):
+                return {"ok": False, "error": "finished"}
+            if type(expected_revision) is not int or expected_revision < 0:
+                return {"ok": False, "error": "invalid_input"}
+            if expected_revision != state["revision"]:
+                return {"ok": False, "error": "stale_revision"}
+            # Fail closed until the structured agreement validator is installed.
+            if candidate is not None or dialogue_state != {
+                "negotiation": state["negotiation"],
+                "working_plan": state["working_plan"], "pending": state["pending"]
+            }:
+                return {"ok": False, "error": "invalid_agreement"}
+            if not isinstance(replies, list) or not replies:
+                return {"ok": False, "error": "invalid_input"}
+            seq = cur.execute("SELECT coalesce(max(seq),0) AS last FROM messages WHERE run_id=%s",
+                              (rid,)).fetchone()["last"]
+            events = [{"author": "head", "recipient": input["recipient"],
+                       "text": input["text"], "kind": "question", "offer_id": None}]
+            for reply in replies:
+                if not isinstance(reply, dict) or set(reply) != {"author","recipient","text","kind","offer_id"}:
+                    return {"ok": False, "error": "invalid_input"}
+                if reply["author"] not in ("P1","P2","P3","P4","P5","coordinator"):
+                    return {"ok": False, "error": "invalid_input"}
+                if reply["recipient"] not in ("all","head","P1","P2","P3","P4","P5"):
+                    return {"ok": False, "error": "invalid_input"}
+                if reply["kind"] not in ("answer","clarify","reject") or reply["offer_id"] is not None:
+                    return {"ok": False, "error": "invalid_agreement"}
+                if not isinstance(reply["text"], str) or not reply["text"].strip():
+                    return {"ok": False, "error": "invalid_input"}
+                events.append(reply)
+            revision = state["revision"] + 1
+            cur.execute("""INSERT INTO turns (run_id,turn_id,revision,input,dialogue_state,candidate)
+                           VALUES (%s,%s,%s,%s,%s,NULL)""",
+                        (rid,turn_id,revision,Jsonb(input),Jsonb(dialogue_state)))
+            for offset, event in enumerate(events, 1):
+                cur.execute("""INSERT INTO messages
+                    (run_id,seq,turn_id,author,recipient,text,created_at,kind,offer_id)
+                    VALUES (%s,%s,%s,%s,%s,%s,now(),%s,%s)""",
+                    (rid,seq+offset,turn_id,event["author"],event["recipient"],
+                     event["text"],event["kind"],event["offer_id"]))
+            cur.execute("UPDATE runs SET revision=%s WHERE run_id=%s", (revision,rid))
+            state["revision"] = revision
+            return {"ok": True, "dialogue": self._dialogue_view(cur,state)}
