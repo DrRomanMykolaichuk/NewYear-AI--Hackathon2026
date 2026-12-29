@@ -11,7 +11,15 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import TypeAdapter, ValidationError
 
 from .gateway import ROOT, StdioTools, ToolError, server_parameters
-from .models import RULES_VERSION, CatalogItem, CreateRun, Role, Run, RunView, Scenario
+from .models import (
+    MCP_RULES_VERSION,
+    CatalogItem,
+    CreateRun,
+    Role,
+    Run,
+    RunView,
+    Scenario,
+)
 from .planner import EmptyPlan, make_plan
 
 ERRORS = {
@@ -104,7 +112,7 @@ def create_app(*, role: Role | None = None, tools: StdioTools | None = None) -> 
             "create_run",
             "run",
             scenario_id=scenario.id,
-            rules_version=RULES_VERSION,
+            rules_version=MCP_RULES_VERSION,
             proposals=[p.model_dump(mode="json") for p in plans],
             actor_role=role,
         )

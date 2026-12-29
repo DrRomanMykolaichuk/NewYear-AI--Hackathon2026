@@ -39,13 +39,13 @@ def get_scenario(scenario_id: str) -> str:
 
 
 @server.tool()
-def create_run(scenario_id: str, rules_version: int, proposals: list[dict], actor_role: str) -> dict:
+def create_run(scenario_id: str, rules_version: str, proposals: list[dict], actor_role: str) -> dict:
     record("create_run")
     if actor_role != "head":
         return {"ok": False, "error": "forbidden"}
     if (
         scenario_id != week["id"]
-        or rules_version != 2
+        or rules_version != "2.0"
         or [p["plan_id"] for p in proposals] != ["A", "B"]
     ):
         return {"ok": False, "error": "invalid_input"}

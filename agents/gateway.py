@@ -12,26 +12,15 @@ from mcp.client.stdio import stdio_client
 from mcp.types import CallToolResult, TextContent
 
 ROOT = Path(__file__).resolve().parents[1]
-DB_ENV = {
-    "DATABASE_URL",
-    "PGHOST",
-    "PGPORT",
-    "PGUSER",
-    "PGDATABASE",
-    "PGPASSWORD",
-    "PGPASSFILE",
-    "PGSSLMODE",
-}
+DB_ENV = {"DEPARTMENT_PG_HOME", "PORTABLE_PG_BIN"}
 
 
 def server_parameters() -> StdioServerParameters:
     # Не передаємо дочірньому процесу роль користувача або токени Codespaces.
-    env = {
-        key: value for key, value in os.environ.items() if key.startswith("MCP_DB_") or key in DB_ENV
-    }
+    env = {key: value for key, value in os.environ.items() if key in DB_ENV}
     return StdioServerParameters(
         command=sys.executable,
-        args=["-B", "-m", "mcp_db.server"],
+        args=["-B", "-X", "utf8", "-m", "mcp_db.server"],
         cwd=ROOT,
         env=env,
     )

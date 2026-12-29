@@ -5,13 +5,14 @@ import unittest
 from contextlib import asynccontextmanager
 from pathlib import Path
 from tempfile import TemporaryDirectory
+from unittest.mock import patch
 from uuid import UUID, uuid4
 
 from httpx import ASGITransport, AsyncClient
 from mcp import StdioServerParameters
 
 from agents.app import create_app
-from agents.gateway import ROOT, StdioTools, ToolError
+from agents.gateway import ROOT, StdioTools, ToolError, server_parameters
 
 API = "/api/v2"
 RUNS = API + "/runs"
@@ -41,6 +42,13 @@ class ApiTest(unittest.IsolatedAsyncioTestCase):
     def calls(self):
         return (self.tmp / "calls").read_text().splitlines()
 
+    def test_private_cluster_settings(self):
+        env = {"DEPARTMENT_PG_HOME": str(self.tmp / "pg"), "PORTABLE_PG_BIN": "/bin"}
+        with patch.dict("os.environ", dict(env, GITHUB_TOKEN="not-for-mcp", AGENTS_S2_ROLE="head")):
+            params = server_parameters()
+        self.assertEqual(params.env, env)
+        self.assertEqual(params.args[-2:], ["-m", "mcp_db.server"])
+
     async def test_creation_and_reload_over_stdio(self):
         async with browser(self.tools) as client:
             self.assertEqual((await client.get(API + "/me")).json(), {"my_role": "head"})
@@ -51,6 +59,9 @@ class ApiTest(unittest.IsolatedAsyncioTestCase):
             self.assertEqual(response.status_code, 201, response.text)
             run = response.json()
             uid = str(UUID(run["run_id"]))
+            self.assertEqual(run["rules_version"], 2)
+            stored = json.loads((self.tmp / uid).read_text(encoding="utf-8"))
+            self.assertEqual(stored["rules_version"], "2.0")
             self.assertEqual([p["plan_id"] for p in run["proposals"]], ["A", "B"])
             self.assertEqual([p["metrics"]["spent"] for p in run["proposals"]], [12, 14])
             self.assertEqual(

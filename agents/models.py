@@ -3,7 +3,7 @@
 from typing import Annotated, Literal
 from uuid import UUID
 
-from pydantic import BaseModel, ConfigDict, Field, model_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 Number = Annotated[int, Field(strict=True, ge=0)]
 Name = Annotated[str, Field(min_length=1)]
@@ -11,6 +11,7 @@ Area = Literal["teaching", "research", "mentoring"]
 PlanId = Literal["A", "B"]
 Role = Literal["head", "education", "research"]
 RULES_VERSION = 2
+MCP_RULES_VERSION = f"{RULES_VERSION}.0"
 
 
 class Model(BaseModel):
@@ -123,6 +124,12 @@ class Run(Model):
     negotiation: Negotiation
     recommendations: list[dict] = Field(max_length=0)
     result: None
+
+    @field_validator("rules_version", mode="before")
+    @classmethod
+    def rules_from_mcp(cls, value):
+        # mcp_db S2 зберігає версію правил як текст, HTTP v2 очікує ціле.
+        return RULES_VERSION if value == MCP_RULES_VERSION else value
 
     @model_validator(mode="after")
     def validate_initial_state(self):
