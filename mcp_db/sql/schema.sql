@@ -93,3 +93,29 @@ CREATE TABLE IF NOT EXISTS manual_drafts (
 INSERT INTO manual_drafts (run_id)
 SELECT run_id FROM runs
 ON CONFLICT (run_id) DO NOTHING;
+
+-- S4: private, ordered dialogue journal. Existing runs start with no turns.
+CREATE TABLE IF NOT EXISTS turns (
+    run_id uuid NOT NULL REFERENCES runs(run_id),
+    turn_id text NOT NULL CHECK (length(btrim(turn_id)) > 0),
+    revision integer NOT NULL CHECK (revision > 0),
+    input jsonb NOT NULL CHECK (jsonb_typeof(input) = 'object'),
+    dialogue_state jsonb NOT NULL CHECK (jsonb_typeof(dialogue_state) = 'object'),
+    candidate jsonb CHECK (candidate IS NULL OR jsonb_typeof(candidate) = 'object'),
+    PRIMARY KEY (run_id, turn_id),
+    UNIQUE (run_id, revision)
+);
+CREATE TABLE IF NOT EXISTS messages (
+    run_id uuid NOT NULL,
+    seq integer NOT NULL CHECK (seq > 0),
+    turn_id text NOT NULL,
+    author text NOT NULL CHECK (author IN ('head','P1','P2','P3','P4','P5','coordinator')),
+    recipient text NOT NULL CHECK (recipient IN ('all','head','P1','P2','P3','P4','P5')),
+    text text NOT NULL CHECK (length(btrim(text)) > 0),
+    created_at timestamptz NOT NULL,
+    kind text NOT NULL CHECK (kind IN ('question','answer','proposal','counter','accept','reject','agreement','clarify','close')),
+    offer_id text,
+    PRIMARY KEY (run_id, seq),
+    FOREIGN KEY (run_id, turn_id) REFERENCES turns(run_id, turn_id)
+);
+-- The application exposes this journal only through authorized dialogue tools.

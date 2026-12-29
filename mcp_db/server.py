@@ -1,4 +1,4 @@
-"""S3.2 MCP entry point: python -m mcp_db.server."""
+"""S4 MCP entry point: python -m mcp_db.server."""
 import logging
 import sys
 from typing import Any
@@ -57,6 +57,20 @@ def build_server(store: Store) -> FastMCP:
         """Atomically publish the saved D and reveal the agent plans."""
         return store.finalize_manual_plan(run_id, actor_role, expected_revision,
                                           expected_draft_revision, candidate)
+
+    @mcp.tool()
+    def get_dialogue(run_id: str, actor_role: str) -> dict[str, Any]:
+        """Read private negotiation history for the trusted coordinator's head role."""
+        return store.get_dialogue(run_id, actor_role)
+
+    @mcp.tool()
+    def append_turn(run_id: str, expected_revision: int, actor_role: str,
+                    turn_id: str, input: dict[str, Any],
+                    replies: list[dict[str, Any]], dialogue_state: dict[str, Any],
+                    candidate: dict[str, Any] | None) -> dict[str, Any]:
+        """Persist a structured dialogue turn and optionally publish C atomically."""
+        return store.append_turn(run_id, expected_revision, actor_role, turn_id,
+                                 input, replies, dialogue_state, candidate)
 
     return mcp
 
