@@ -14,7 +14,7 @@
   };
   let lang="uk";try{if(localStorage.getItem("department-language")==="en")lang="en"}catch{}
   const q=new URLSearchParams(location.search);
-  const mock=location.protocol==="file:"||q.get("mode")==="mock";
+  const mock=!q.has("run")&&(location.protocol==="file:"||q.get("mode")==="mock");
   const api=C.api(fetch.bind(globalThis));
   let run=mock?C.fixture():null,selected="A",role=run?.my_role??null,catalog=[],busy=false,err=null,uncertain=false;
   let year=2027,month=0,day=1;
@@ -26,37 +26,38 @@
   const localizedDate=(y,m,d)=>new Intl.DateTimeFormat(lang==="en"?"en-GB":"uk-UA",{dateStyle:"long",timeZone:"UTC"}).format(new Date(Date.UTC(y,m,d)));
   const monthName=(y,m)=>new Intl.DateTimeFormat(lang==="en"?"en-GB":"uk-UA",{month:"long",timeZone:"UTC"}).format(new Date(Date.UTC(y,m,1)));
   const text=(id,value)=>{$(id).textContent=value};
-  const scName=s=>C.scenarios[s.id]?pair(C.scenarios[s.id]):s.title;
-  const staffName=(p,known=true)=>lang==="en"&&known?(C.staffNames.find(x=>x[0]===p.id)?.[2]??p.name):p.name;
-  const taskName=(p,known)=>lang==="en"&&known?(C.rows.find(x=>x[0]===p.id)?.[2]??p.title):p.title;
+  const translateExact=(value,entry)=>lang==="en"&&entry&&value===entry[0]?entry[1]:value;
+  const scName=s=>translateExact(s.title,C.scenarios[s.id]);
+  const staffName=(p,known=true)=>known?translateExact(p.name,C.staffNames.find(x=>x[0]===p.id)?.slice(1,3)):p.name;
+  const taskName=(p,known)=>known?translateExact(p.title,C.rows.find(x=>x[0]===p.id)?.slice(1,3)):p.title;
   const statusKey=s=>s==="approved"?"approved":"open";
   const areas=[["teaching","#275fb6"],["research","#7952a1"],["mentoring","#207656"]];
   const chip=s=>`<span class="chip">${esc(s)}</span>`;
-  function planName(p){return run?.scenario.id==="week-01"&&C.names[p.plan_id]?pair(C.names[p.plan_id]):p.title}
-  function planReason(p){return run?.scenario.id==="week-01"&&C.reasons[p.plan_id]?pair(C.reasons[p.plan_id]):p.reason}
+  function planName(p){return run?.scenario.id==="week-01"?translateExact(p.title,C.names[p.plan_id]):p.title}
+  function planReason(p){return run?.scenario.id==="week-01"?translateExact(p.reason,C.reasons[p.plan_id]):p.reason}
   function note(n){
     if(lang==="uk")return n.text;
     const tr={"Бюджет вичерпано.":"Budget exhausted.","P1 і P2 не мають вільних годин.":"P1 and P2 have no hours remaining.","P2: 0 год, P3: 2 год; потрібно 6.":"P2: 0 h, P3: 2 h; 6 h required.","P4: 2 год резерву; потрібно 4. Приймає P5.":"P4: 2 h remaining; 4 h required. P5 accepts."};
-    return tr[n.text]??`${t("source")}: ${n.text}`;
+    const extra={"P4: 2 год резерву; потрібно 4. На відмові бюджет не списано.":"P4: 2 h remaining; 4 h required. No budget deducted on refusal.","P5 приймає R3: 4 год, 3 із 5 доступних од. Залишок бюджету 2.":"P5 accepts R3: 4 h, 3 of 5 available units. Budget remaining: 2."};return tr[n.text]??extra[n.text]??`${t("source")}: ${n.text}`;
   }
   function renderStatic(){
     document.documentElement.lang=lang;document.title=t("brand")+" — S2";
     document.querySelectorAll("[data-i18n]").forEach(el=>el.textContent=t(el.dataset.i18n));
     document.querySelectorAll("[data-lang]").forEach(el=>el.setAttribute("aria-pressed",String(el.dataset.lang===lang)));
     text("mode",t(mock?"demo":"live"));$("mode").classList.toggle("mock",mock);
-    $("switch-mode").textContent=t(mock?"openLive":"openDemo");$("switch-mode").hidden=location.protocol==="file:";
+    $("switch-mode").textContent=t(mock?"openLive":"openDemo");$("switch-mode").hidden=location.protocol==="file:"||q.has("run")||new URLSearchParams(location.search).has("run");
     $("switch-mode").href=mock?"?mode=live":"?mode=mock";
   }
   function renderGate(){
     $("gate").hidden=mock||(!busy&&!err&&!!run);
-    $("dashboard").hidden=!run||(!mock&&!!err);
+    $("dashboard").hidden=!run||(!mock&&(!!err||busy));
     if($("gate").hidden)return;
     $("gate-body").replaceChildren();
     const msg=document.createElement("p");
     if(busy)msg.textContent=t("loading");
     else if(err){
       const key=err.status===401?"login":err.status===403?"forbidden":err.status===404?"notFound":err.status===503||err.code==="network"?"unavailable":err.code==="invalid_response"?"invalid":"generic";
-      msg.textContent=t("error")+": "+t(key)+(uncertain?" "+t("checkCreate"):"");
+      msg.textContent=t("error")+(err.status?" · HTTP "+err.status:"")+": "+t(key)+(uncertain?" "+t("checkCreate"):"");
     }else if(role!=="head")msg.textContent=t("askHead");
     else msg.textContent=t("choose");
     $("gate-body").append(msg);
@@ -64,6 +65,7 @@
     if(!busy&&!err&&role==="head"&&!run){
       const select=document.createElement("select");select.id="scenario-select";select.setAttribute("aria-label",t("scenario"));
       const allowed=catalog.filter(s=>s.id==="week-01");
+      if(!allowed.length)msg.textContent=lang==="en"?"Control week is not available in the server catalogue.":"Контрольний тиждень відсутній у каталозі сервера.";
       for(const s of allowed){const o=document.createElement("option");o.value=s.id;o.textContent=scName(s);select.append(o)}
       const b=document.createElement("button");b.className="primary";b.type="button";b.textContent=t("start");b.disabled=!allowed.length;b.onclick=()=>create(select.value);$("gate-body").append(select,b);
     }
@@ -74,7 +76,7 @@
     if(!p){text("summary",t("noPlan"));return}
     selected=p.plan_id;
     const m=p.metrics,cap=C.capacity(s),used=C.used(m),totalHours=s.tasks.reduce((n,x)=>n+x.hours,0),totalCost=s.tasks.reduce((n,x)=>n+x.cost,0);
-    text("scenario-id",s.id+" · "+scName(s));text("scenario-title",known?pair(C.event):s.event);
+    text("scenario-id",s.id+" · "+scName(s));text("scenario-title",known?translateExact(s.event,C.event):s.event);
     text("scenario-info",`${t("deadline")} ${Math.min(...s.tasks.map(x=>x.due))} · ${t("priority")}: ${s.tasks.filter(x=>x.priority).length}`);
     text("role",`${t("role")}: ${roleName(run.my_role)} (${run.my_role})`);
     text("run-info",`${t("run")}: ${run.run_id} · ${t("revision")}: ${run.revision} · ${t("status")}: ${t(statusKey(run.status))}`);
@@ -88,14 +90,15 @@
     text("summary",`${t("plan")} ${selected} · ${m.priority_ontime} ${t("ontime")} · ${m.deferred.length} ${t("deferred")}`);
     $("board").innerHTML=areas.map(([k,c])=>`<section class="lane" style="--category:${c}"><div class="row lane-header"><h3>${esc(t(k))}</h3>${chip(`${m.completed[k]??0}/${s.tasks.filter(x=>x.area===k).length}`)}</div>${s.tasks.filter(x=>x.area===k).map(x=>{
       const a=p.assignments.find(a=>a.task_id===x.id),late=m.late.includes(x.id),deferred=m.deferred.includes(x.id),state=deferred?t("deferred"):late?t("late"):t("ontime");
-      return `<article class="task ${deferred||late?"deferred":""}" data-task="${esc(x.id)}"><div class="row"><small>${esc(x.id)}</small><span class="status">${esc(state+(a?" · "+a.staff_id:""))}</span></div><h3>${esc(taskName(x,known))}</h3><small>${x.hours} ${esc(t("hour"))} · ${x.cost} ${esc(t("unit"))} · ${esc(t("window"))} ${x.due}</small><div class="muted">${esc(t("competence"))}: ${esc(x.eligible.join(", "))}</div>${(p.notes??[]).filter(n=>n.task_id===x.id).map(n=>`<p class="why">${esc(note(n))}</p>`).join("")}</article>`;
+      return `<article class="task ${deferred||late?"deferred":""}" data-task="${esc(x.id)}"><div class="row"><small>${esc(x.id)}</small><span class="status">${esc(state+(a?" · "+a.staff_id:""))}</span></div><h3>${esc(taskName(x,known))}</h3><small>${esc(x.hours)} ${esc(t("hour"))} · ${esc(x.cost)} ${esc(t("unit"))} · ${esc(t("window"))} ${esc(x.due)}</small><div class="muted">${esc(t("competence"))}: ${esc(x.eligible.join(", "))}</div>${(p.notes??[]).filter(n=>n.task_id===x.id).map(n=>`<p class="why">${esc(note(n))}</p>`).join("")}</article>`;
     }).join("")}</section>`).join("");
     $("team").innerHTML=s.staff.map(x=>{
       const limit=C.total(x.capacity),h=C.total(m.hours[x.id]),percent=limit?100*h/limit:0;
-      return `<article class="person" data-staff="${esc(x.id)}"><small>${esc(x.id)}</small><h3>${esc(staffName(x,known))}</h3><div class="assignment">${esc(p.assignments.filter(a=>a.staff_id===x.id).map(a=>a.task_id).join(" · ")||t("noTasks"))}</div><strong>${h}/${limit} ${esc(t("hour"))}</strong><div class="bar" aria-hidden="true"><i style="width:${Math.max(0,Math.min(100,percent))}%"></i></div>${s.windows.map(w=>`<small class="window">${esc(t("window"))} ${w}: ${m.hours[x.id][w]}/${x.capacity[w]} ${esc(t("hour"))}</small>`).join("")}<small>${fmt(percent)}%</small></article>`;
+      return `<article class="person" data-staff="${esc(x.id)}"><small>${esc(x.id)}</small><h3>${esc(staffName(x,known))}</h3><div class="assignment">${esc(p.assignments.filter(a=>a.staff_id===x.id).map(a=>a.task_id).join(" · ")||t("noTasks"))}</div><strong>${h}/${limit} ${esc(t("hour"))}</strong><div class="bar" aria-hidden="true"><i style="width:${Math.max(0,Math.min(100,percent))}%"></i></div>${s.windows.map(w=>`<small class="window">${esc(t("window"))} ${esc(w)}: ${esc(m.hours[x.id][w])}/${esc(x.capacity[w])} ${esc(t("hour"))}</small>`).join("")}<small>${fmt(percent)}%</small></article>`;
     }).join("");
     text("balance",`${t("spread")}: ${fmt(m.spread_pp)} ${t("pp")}`);
-    text("negotiation-status",mock?t("notConnected"):(run.negotiation?.summary||run.negotiation?.status||t("none")));
+    const negotiationLabels={explain_only:["Лише пояснення","Explanations only"],ready:["Готові","Ready"],discussing:["Обговорення","Discussing"],awaiting_confirmation:["Очікують підтвердження","Awaiting confirmation"],agreed:["Погоджено","Agreed"],no_agreement:["Без угоди","No agreement"]};
+    text("negotiation-status",mock?t("notConnected"):(run.negotiation?.summary||pair(negotiationLabels[run.negotiation?.status])||t("none")));
     for(const r of ["education","research"]){
       const rec=Array.isArray(run.recommendations)?run.recommendations.find(x=>x.role===r):run.recommendations?.[r];
       text("rec-"+r,rec?`${rec.plan_id} · ${rec.reason}`:t("notSubmitted"));
@@ -119,7 +122,7 @@
     text("day-duty",current?`${name(current.id)} · ${t("dutyKind")}`:t("noDuty"));
     $("roster").innerHTML=schedule.map(a=>`<div class="roster-row ${a.day===day?"active":""}"><div><strong>${esc(localizedDate(year,month,a.day))}</strong><small>${esc(t("dutyKind"))}</small></div><span>${esc(a.id+" · "+name(a.id))}</span></div>`).join("");
   }
-  function render(){renderStatic();renderGate();if(run)renderBoard();renderCalendar()}
+  function render(){renderStatic();renderGate();if(run&&!err)renderBoard();renderCalendar()}
   async function load(){
     if(mock||busy)return;busy=true;err=null;renderGate();
     try{const x=await api.initial(new URLSearchParams(location.search).get("run"));run=x.run??null;role=run?.my_role??x.role;catalog=x.scenarios??[];selected=run?.result?.plan_id??run?.proposals[0]?.plan_id??"A"}
@@ -127,7 +130,7 @@
   }
   async function create(id){
     if(mock||busy||role!=="head"||id!=="week-01"||uncertain)return;busy=true;err=null;renderGate();
-    try{const r=await api.create(id);const u=new URL(location.href);u.searchParams.set("run",r.run_id);history.replaceState(null,"",u);run=r;role=r.my_role;selected=r.proposals[0].plan_id}
+    try{const r=await api.create(id);const u=new URL(location.href);u.searchParams.set("run",r.run_id);u.searchParams.delete("mode");history.replaceState(null,"",u);run=r;role=r.my_role;selected=r.proposals[0].plan_id}
     catch(e){err=e;uncertain=!e.status||e.status>=500}finally{busy=false;render()}
   }
   document.querySelectorAll("[data-lang]").forEach(b=>b.onclick=()=>{lang=b.dataset.lang;try{localStorage.setItem("department-language",lang)}catch{}render()});
