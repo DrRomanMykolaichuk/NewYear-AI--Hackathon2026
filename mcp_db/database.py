@@ -215,3 +215,55 @@ class Store:
             cur.execute("UPDATE manual_drafts SET fixed=true WHERE run_id=%s", (rid,))
             cur.execute("UPDATE runs SET revision=revision+1 WHERE run_id=%s", (rid,))
             return {"ok": True, "run": self._run(cur, rid)}
+
+
+    @staticmethod
+    def _dialogue_access(cur, run_id, actor_role, lock=False):
+        if actor_role != "head":
+            return None, "forbidden"
+        try:
+            rid = UUID(str(run_id))
+        except (ValueError, TypeError):
+            return None, "not_found"
+        query = """SELECT r.run_id, r.revision, r.status, r.mode,
+                          r.scenario_snapshot, m.fixed,
+                          d.negotiation, d.working_plan, d.pending
+                   FROM runs r JOIN manual_drafts m USING (run_id)
+                   JOIN dialogue d USING (run_id)
+                   WHERE r.run_id=%s"""
+        if lock:
+            query += " FOR UPDATE OF r, d"
+        state = cur.execute(query, (rid,)).fetchone()
+        if state is None:
+            return None, "not_found"
+        if state["mode"] == "human_first" and not state["fixed"]:
+            return None, "manual_required"
+        return state, None
+
+    @staticmethod
+    def _dialogue_view(cur, state):
+        messages = cur.execute(
+            """SELECT seq, turn_id, author, recipient, text, created_at,
+                      kind, offer_id FROM messages WHERE run_id=%s ORDER BY seq""",
+            (state["run_id"],),
+        ).fetchall()
+        from datetime import timezone
+        for message in messages:
+            message["created_at"] = message["created_at"].astimezone(timezone.utc).isoformat()
+        return {
+            "run_id": str(state["run_id"]),
+            "revision": state["revision"],
+            "negotiation": state["negotiation"],
+            "messages": messages,
+            "working_plan": state["working_plan"],
+            "pending": state["pending"],
+        }
+
+    def get_dialogue(self, run_id, actor_role):
+        """Read a consistent private dialogue snapshot without changing revision."""
+        with self.pg.connect(DATABASE, "reader") as conn, conn.cursor(row_factory=dict_row) as cur:
+            cur.execute("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ")
+            state, error = self._dialogue_access(cur, run_id, actor_role)
+            if error:
+                return {"ok": False, "error": error}
+            return {"ok": True, "dialogue": self._dialogue_view(cur, state)}
