@@ -72,13 +72,14 @@ function createCore(){
   function checkPreview(run,p,a){
     valid(p&&Object.keys(p).every(k=>["metrics","can_finalize"].includes(k))&&typeof p.can_finalize==="boolean"&&p.can_finalize===(a.length>0));checkMetrics(run.scenario,p.metrics,a);return p;
   }
-  function api(fetcher){
+  function api(fetcher,{onDenied=()=>{}}={}){
     async function request(path,method="GET",body){
       let response;
       try{response=await fetcher("/api/v2"+path,{method,credentials:"same-origin",cache:"no-store",headers:body===undefined?{"Accept":"application/json"}:{"Accept":"application/json","Content-Type":"application/json"},...(body===undefined?{}:{body:JSON.stringify(body)})})}
       catch{throw fail("network")}
+      if(response.status===204&&path==="/logout"&&method==="POST"&&response.ok)return null;
       let data;try{data=await response.json()}catch{data=null}
-      if(!response.ok)throw fail(typeof data?.detail==="string"?data.detail:"http_"+response.status,response.status);
+      if(!response.ok){const error=fail(typeof data?.detail==="string"?data.detail:"http_"+response.status,response.status);if(response.status===401||response.status===403)onDenied(error);throw error}
       if(!data)throw invalid();return data;
     }
     const path=id=>{if(!uuidOk(id))throw fail("not_found",404);return "/runs/"+encodeURIComponent(id)};
@@ -88,7 +89,9 @@ function createCore(){
     return {
       async read(id){const r=checkRun(await request(path(id)));valid(r.run_id.toLowerCase()===id.toLowerCase());return r},
       async create(id,mode="standard"){if(!ids.includes(id)||!modeOk(mode))throw fail("invalid_input",422);const r=checkRun(await request("/runs","POST",{scenario_id:id,mode}));valid(r.scenario.id===id&&r.mode===mode);return r},
-      async initial(id){if(id!==null)return {run:await this.read(id)};const [me,raw]=await Promise.all([request("/me"),request("/scenarios")]);const list=Array.isArray(raw)?raw:raw.scenarios;valid(roleOk(me.my_role)&&Array.isArray(list)&&list.every(s=>typeof s?.id==="string"&&typeof s.title==="string"&&typeof s.event==="string"));return {role:me.my_role,scenarios:list}},
+      async me(){const me=await request("/me");valid(me&&roleOk(me.my_role));return me.my_role},
+      async initial(id){const role=await this.me();if(id!==null){const run=await this.read(id);if(run.my_role!==role){const e=fail("forbidden",403);onDenied(e);throw e}return {role,run}}if(role!=="head")return {role,scenarios:[]};const raw=await request("/scenarios");const list=Array.isArray(raw)?raw:raw.scenarios;valid(Array.isArray(list)&&list.every(s=>typeof s?.id==="string"&&typeof s.title==="string"&&typeof s.event==="string"));return {role,scenarios:list}},
+      async logout(){const result=await request("/logout","POST");if(result!==null)throw invalid();return true},
       async draft(r){editable(r);return checkDraft(r,await request(path(r.run_id)+"/manual"))},
       async preview(r,source,a){const b=input(r,source,a);return checkPreview(r,await request(path(r.run_id)+"/manual/preview","POST",b),b.assignments)},
       async save(r,d,source,a){const b={...input(r,source,a),...versions(r,d)};const next=checkDraft(r,await request(path(r.run_id)+"/manual","PUT",b));valid(next.draft_revision===d.draft_revision+1&&next.source===b.source&&same(next.assignments,b.assignments));return next},

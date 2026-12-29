@@ -1,22 +1,22 @@
 /* S3.2 live board: public run and private manual session, no demo fixtures. */
 (function boot(){
   "use strict";
-  const C=globalThis.DepartmentCore,M=globalThis.ManualCore,B=globalThis.ManualBoard,$=id=>document.getElementById(id);
+  const C=globalThis.DepartmentCore,M=globalThis.ManualCore,B=globalThis.ManualBoard,A=globalThis.DepartmentAccess,$=id=>document.getElementById(id);
   const copy={
-    agreements:["Підтверджені угоди","Confirmed agreements"],changed:["Зміни відносно основи","Changes from baseline"],publishedC:["План C опубліковано","Plan C published"],unchanged:["Розподіл без змін","No allocation changes"],manualNav:["Мій план D","My plan D"],manualMode:["Режим спроби","Run mode"],standard:["Звичайний","Standard"],human_first:["Спочатку рішення людини","Human decision first"],standardDesc:["Плани A/B відкрито від початку. D — приватний до фіксації.","A/B visible initially. D remains private until publication."],humanDesc:["Спочатку власний D. A/B приховано до фіксації.","Create your D first. A/B stay hidden until publication."],readLatest:["Перечитати спільний стан","Read latest public state"],deadlineRisk:["Ризик зриву строку","Deadline risk"],overview:["Огляд","Overview"],catalogNav:["Сценарії","Scenarios"],analytics:["Аналітика планів","Plan analytics"],timeline:["Хронологія завдань","Task timeline"],matrix:["Матриця компетентностей","Competency matrix"],calendarNav:["Календар і наряди","Calendar & duty"],teamNav:["Команда","Team"],taskNav:["Завдання","Tasks"],negNav:["Переговори","Negotiations"],nav:["Навігація","Navigation"],startRun:["Створити спробу","Create run"],newRun:["Нова спроба","New run"],demoScenario:["Сценарій макета","Demo scenario"],demoDescription:["Еталонні знімки · без API та збереження","Reference snapshots · no API or persistence"],mockS2:["Макет S2","S2 demo"],catalogEmpty:["Каталог доступний, але підтримуваних сценаріїв немає.","Catalogue is available, but has no supported scenarios."],sourceMetrics:["Показники сервера · без перерахунку стратегій","Server metrics · no strategy recalculation"],sourceDemo:["Еталонні показники · синтетичний макет","Reference metrics · synthetic demo"],optional:["Додаткове","Optional"],required:["Пріоритетне","Priority"],due:["Строк","Due"],assigned:["Призначено","Assigned"],notAssigned:["Не призначено","Not assigned"],grantReady:["Грант готовий","Grant ready"],grantNotReady:["Грант не готовий","Grant not ready"],exams:["Екзамени E1–E3","Exams E1–E3"],grant:["Заявка G1–G3","Grant G1–G3"],course:["Дисципліна N1–N3","Course N1–N3"],science:["Дослідження S1–S3","Research S1–S3"],qualified:["Відповідність компетентностей","Qualified assignments"],overloaded:["Перевантажено","Overloaded"],eligibleYes:["Допуск","Eligible"],eligibleNo:["Немає допуску","Not eligible"],timelineDesc:["Строки й фактичні вікна призначень за знімком. Це не календарні дати.","Deadlines and assigned windows from the snapshot. These are not calendar dates."],matrixDesc:["Допуски з каталогу. ✓ — дозволено, — — не дозволено.","Catalogue eligibility. ✓ allowed, — not allowed."],selectedPlan:["Обраний план","Selected plan"],onTimePriority:["Пріоритетні вчасно","Priorities on time"],brand:["Віртуальна кафедра","Virtual Department"],subtitle:["Спільна дошка управлінських рішень","Shared decision-making board"],
+    signIn:["Увійти через GitHub","Sign in with GitHub"],signOut:["Вийти","Sign out"],signOutRetry:["Повторити вихід","Retry sign out"],signedOut:["Ви вийшли із системи. Для продовження увійдіть через GitHub.","You have signed out. Sign in with GitHub to continue."],logoutUnknown:["Вихід не підтверджено сервером. Дані приховано; повторіть вихід.","Sign-out was not confirmed by the server. Data is hidden; retry sign out."],sessionChecking:["Перевірка сесії…","Checking session…"],confirmLogout:["Незбережені дії буде втрачено. Вийти?","Unsaved edits will be lost. Sign out?"],switchAccount:["Увійти іншим акаунтом","Sign in with another account"],heroKicker:["Єдиний простір управління","Shared management workspace"],heroTitle:["Віртуальна кафедра","Virtual Department"],heroText:["Ресурси · рішення · переговори","Resources · decisions · negotiations"],agreements:["Підтверджені угоди","Confirmed agreements"],changed:["Зміни відносно основи","Changes from baseline"],publishedC:["План C опубліковано","Plan C published"],unchanged:["Розподіл без змін","No allocation changes"],manualNav:["Мій план D","My plan D"],manualMode:["Режим спроби","Run mode"],standard:["Звичайний","Standard"],human_first:["Спочатку рішення людини","Human decision first"],standardDesc:["Плани A/B відкрито від початку. D — приватний до фіксації.","A/B visible initially. D remains private until publication."],humanDesc:["Спочатку власний D. A/B приховано до фіксації.","Create your D first. A/B stay hidden until publication."],readLatest:["Перечитати спільний стан","Read latest public state"],deadlineRisk:["Ризик зриву строку","Deadline risk"],overview:["Огляд","Overview"],catalogNav:["Сценарії","Scenarios"],analytics:["Аналітика планів","Plan analytics"],timeline:["Хронологія завдань","Task timeline"],matrix:["Матриця компетентностей","Competency matrix"],calendarNav:["Календар і наряди","Calendar & duty"],teamNav:["Команда","Team"],taskNav:["Завдання","Tasks"],negNav:["Переговори","Negotiations"],nav:["Навігація","Navigation"],startRun:["Створити спробу","Create run"],newRun:["Нова спроба","New run"],demoScenario:["Сценарій макета","Demo scenario"],demoDescription:["Еталонні знімки · без API та збереження","Reference snapshots · no API or persistence"],mockS2:["Макет S2","S2 demo"],catalogEmpty:["Каталог доступний, але підтримуваних сценаріїв немає.","Catalogue is available, but has no supported scenarios."],sourceMetrics:["Показники сервера · без перерахунку стратегій","Server metrics · no strategy recalculation"],sourceDemo:["Еталонні показники · синтетичний макет","Reference metrics · synthetic demo"],optional:["Додаткове","Optional"],required:["Пріоритетне","Priority"],due:["Строк","Due"],assigned:["Призначено","Assigned"],notAssigned:["Не призначено","Not assigned"],grantReady:["Грант готовий","Grant ready"],grantNotReady:["Грант не готовий","Grant not ready"],exams:["Екзамени E1–E3","Exams E1–E3"],grant:["Заявка G1–G3","Grant G1–G3"],course:["Дисципліна N1–N3","Course N1–N3"],science:["Дослідження S1–S3","Research S1–S3"],qualified:["Відповідність компетентностей","Qualified assignments"],overloaded:["Перевантажено","Overloaded"],eligibleYes:["Допуск","Eligible"],eligibleNo:["Немає допуску","Not eligible"],timelineDesc:["Строки й фактичні вікна призначень за знімком. Це не календарні дати.","Deadlines and assigned windows from the snapshot. These are not calendar dates."],matrixDesc:["Допуски з каталогу. ✓ — дозволено, — — не дозволено.","Catalogue eligibility. ✓ allowed, — not allowed."],selectedPlan:["Обраний план","Selected plan"],onTimePriority:["Пріоритетні вчасно","Priorities on time"],brand:["Віртуальна кафедра","Virtual Department"],subtitle:["Спільна дошка управлінських рішень","Shared decision-making board"],
     demo:["Макет · без збереження","Demo · no persistence"],live:["Режим HTTP API","HTTP API mode"],openDemo:["Відкрити макет","Open demo"],openLive:["Перейти до API","Open API mode"],
     language:["Мова","Language"],loading:["Завантаження даних…","Loading data…"],scenario:["Сценарій","Scenario"],choose:["Оберіть сценарій","Choose a scenario"],start:["Почати тиждень","Start week"],askHead:["Відкрийте посилання на спробу від завідувача.","Open a run link shared by the head."],
     error:["Не вдалося отримати дані","Unable to retrieve data"],retry:["Повторити читання","Retry reading"],checkCreate:["Статус створення невідомий. Не створюйте повторну спробу без перевірки у завідувача.","Creation status is unknown. Check with the head before creating another run."],login:["Потрібен вхід до спільної системи.","Sign in to the shared system."],forbidden:["Ваша роль не має дозволу на цю дію.","Your role does not permit this action."],notFound:["Спробу не знайдено. Перевірте посилання.","Run not found. Check the link."],unavailable:["Сервер недоступний. Реальні дані не замінено макетом.","Server unavailable. Live data has not been replaced by demo data."],invalid:["Сервер повернув дані не за контрактом v2.","Server response does not match the v2 contract."],generic:["Запит не виконано.","Request failed."],
     role:["Роль","Role"],head:["Начальник кафедри","Department head"],education:["Заступник начальника кафедри","Deputy department head"],researchRole:["Професор кафедри (експерт з наукової роботи)","Professor (research expert)"],run:["Спроба","Run"],revision:["Версія","Revision"],status:["Стан","Status"],open:["Відкрита","Open"],approved:["Затверджена","Approved"],presence:["Присутність","Presence"],none:["Немає","None"],notConnected:["Не підключено","Not connected"],deadline:["Найближчий строк: вікно","Earliest deadline: window"],priority:["Пріоритетні роботи","Priority tasks"],
     team:["Команда","Team"],people:["працівників","staff"],time:["Час","Time"],budget:["Бюджет","Budget"],ontime:["Вчасно","On time"],reserve:["резерв","remaining"],need:["потреба","required"],hour:["год","h"],unit:["од.","units"],deferred:["Відкладено","Deferred"],late:["Запізнення","Late"],teaching:["Навчання","Teaching"],research:["Наука","Research"],mentoring:["Консультації","Mentoring"],plans:["01 · Порівняйте стратегії","01 · Compare strategies"],board:["02 · Дошка завдань","02 · Task board"],staff:["03 · Команда кафедри","03 · Department team"],selected:["Обрано","Selected"],preview:["Переглянути","Preview"],plan:["План","Plan"],window:["Вікно","Window"],noTasks:["Без завдань","No tasks"],spread:["Розмах навантаження","Workload spread"],pp:["в.п.","pp"],competence:["Допустимі виконавці","Eligible staff"],source:["Пояснення сервера (оригінал)","Server explanation (original)"],noPlan:["Немає плану для перегляду.","No plan to preview."],
     negotiations:["04 · Переговори","04 · Negotiations"],chat:["Переговори зі співробітниками","Staff negotiations"],chatLater:["Приватна переговорна кімната начальника кафедри. На дошці — лише підсумок.","Private meeting room for the department head. Only the summary appears on the board."],recommend:["05 · Рекомендації та рішення","05 · Recommendations and decision"],positionsLater:["Зміна рекомендацій та затвердження — S6.","Editing recommendations and approval — S6."],notSubmitted:["Рекомендацію не подано.","No recommendation submitted."],final:["Остаточне рішення","Final decision"],notApproved:["Не затверджено","Not approved"],
-    calendar:["06 · Академічний календар","06 · Academic calendar"],calendarDesc:["2026–2028 · інформаційний календар; модельні вікна не прив’язані до дат.","2026–2028 · reference calendar; model windows are not mapped to dates."],year:["Рік","Year"],month:["Місяць","Month"],day:["Обрана дата","Selected date"],duty:["07 · Графік нарядів","07 · Duty roster"],dutyDesc:["Синтетичний приклад · не фактичний графік. Не впливає на години, бюджет чи БД.","Synthetic example · not a real roster. Does not affect hours, budget or database."],dutyKind:["Адміністративне чергування (приклад)","Administrative duty (example)"],noDuty:["На обрану дату приклад наряду не заплановано.","No sample duty scheduled on the selected date."],showAll:["Графік на місяць","Monthly roster"],footer:["Academic Strategy Board · S4 · синтетичний календар і наряди. Дані спроби — лише з API у робочому режимі.","Academic Strategy Board · S4 · synthetic calendar and roster. In live mode, run data comes only from the API."]
+    calendar:["06 · Академічний календар","06 · Academic calendar"],calendarDesc:["2026–2028 · інформаційний календар; модельні вікна не прив’язані до дат.","2026–2028 · reference calendar; model windows are not mapped to dates."],year:["Рік","Year"],month:["Місяць","Month"],day:["Обрана дата","Selected date"],duty:["07 · Графік нарядів","07 · Duty roster"],dutyDesc:["Синтетичний приклад · не фактичний графік. Не впливає на години, бюджет чи БД.","Synthetic example · not a real roster. Does not affect hours, budget or database."],dutyKind:["Адміністративне чергування (приклад)","Administrative duty (example)"],noDuty:["На обрану дату приклад наряду не заплановано.","No sample duty scheduled on the selected date."],showAll:["Графік на місяць","Monthly roster"],footer:["Academic Strategy Board · S5 · синтетичний календар і наряди. Дані спроби — лише з API у робочому режимі.","Academic Strategy Board · S5 · synthetic calendar and roster. In live mode, run data comes only from the API."]
   };
   let lang="uk";try{if(localStorage.getItem("department-language")==="en")lang="en"}catch{}
   const q=new URLSearchParams(location.search);
   if(!q.has("run")&&(location.protocol==="file:"||q.get("mode")==="mock")){const scenario=q.get("scenario");location.replace("./s3.1/index.html?mode=mock"+(C.ids.includes(scenario)?"&scenario="+encodeURIComponent(scenario):""));return}
-  const api=C.api(fetch.bind(globalThis));
-  let run=null,selected="A",role=null,catalog=[],busy=false,err=null,uncertain=false,chosenScenario="week-01",chosenMode="standard",session=null,generation=0;
+  const api=C.api(fetch.bind(globalThis),{onDenied:denyAccess});
+  let run=null,selected="A",role=null,catalog=[],busy=false,err=null,uncertain=false,chosenScenario="week-01",chosenMode="standard",session=null,generation=0,signedOut=false,logoutUnknown=false,loggingOut=false;
   let ui={task:null,staff:null,window:null,mobileStaff:null,base:"A",drag:null};
   let year=2027,month=0,day=1;
   const t=k=>copy[k]?.[lang==="en"?1:0]??k;
@@ -42,31 +42,43 @@
     const extra={"P4: 2 год резерву; потрібно 4. На відмові бюджет не списано.":"P4: 2 h remaining; 4 h required. No budget deducted on refusal.","P5 приймає R3: 4 год, 3 із 5 доступних од. Залишок бюджету 2.":"P5 accepts R3: 4 h, 3 of 5 available units. Budget remaining: 2."};return tr[n.text]??extra[n.text]??`${t("source")}: ${n.text}`;
   }
   function renderStatic(){
-    document.documentElement.lang=lang;document.title=t("brand")+" — S4";
+    document.documentElement.lang=lang;document.title=t("brand")+" — S5";
     document.querySelectorAll("[data-i18n]").forEach(el=>el.textContent=t(el.dataset.i18n));
     document.querySelectorAll("[data-lang]").forEach(el=>el.setAttribute("aria-pressed",String(el.dataset.lang===lang)));
     text("mode",t("live"));$("switch-mode").textContent=t("openDemo");$("switch-mode").href="./s3.1/index.html?mode=mock";
-    $("switch-mode").hidden=!!run||!!new URLSearchParams(location.search).get("run");
-    $("new-run").hidden=!run||run.my_role!=="head";$("new-run").href=location.pathname;
+    $("switch-mode").hidden=!A.permissions(role,run).authenticated||!!run||!!new URLSearchParams(location.search).get("run");
+    const access=A.permissions(role,run),login=A.loginUrl(new URLSearchParams(location.search).get("run"));
+    $("login-link").href=login;$("login-link").hidden=!!access.authenticated||busy||logoutUnknown;
+    $("login-link").textContent=t(err?.status===403?"switchAccount":"signIn");
+    $("logout-button").hidden=!(access.logout||logoutUnknown);$("logout-button").disabled=loggingOut||busy||!!session?.busy;
+    $("logout-button").textContent=t(logoutUnknown?"signOutRetry":"signOut");
+    $("account-role").hidden=!access.authenticated;$("account-role").textContent=access.authenticated?t("role")+": "+roleName(role):"";
+    $("calendar-section").hidden=!access.authenticated;
+    $("nav").hidden=!access.authenticated;
+    $("platform-cover").classList.toggle("compact",!!run);
+    $("new-run").hidden=!run||!access.authenticated||role!=="head";
+    $("new-run").href=location.pathname;
     $("refresh-run").hidden=!run||run.my_role==="head"&&run.manual.status==="pending"&&!!session?.dirty;
     $("refresh-run").disabled=busy;
     $("nav").querySelectorAll("[data-needs-run]").forEach(a=>a.hidden=!run||!!err||busy||(!run.plans_visible&&a.dataset.needsRun!=="manual"));
   }
   function renderGate(){
-    $("gate").hidden=!busy&&!err&&!!run;
-    $("dashboard").hidden=!run||!!err||busy;
+    $("gate").hidden=!busy&&!err&&!!run&&!signedOut&&!logoutUnknown;
+    $("dashboard").hidden=!A.permissions(role,run).authenticated||!run||!!err||busy||signedOut||logoutUnknown;
     if($("gate").hidden)return;
     $("gate-body").replaceChildren();
     const msg=document.createElement("p");
-    if(busy)msg.textContent=t("loading");
+    if(busy)msg.textContent=t("sessionChecking");
+    else if(logoutUnknown)msg.textContent=t("logoutUnknown");
+    else if(signedOut)msg.textContent=t("signedOut");
     else if(err){
       const key=err.status===401?"login":err.status===403?"forbidden":err.status===404?"notFound":err.status===503||err.code==="network"?"unavailable":err.code==="invalid_response"?"invalid":"generic";
       msg.textContent=t("error")+(err.status?" · HTTP "+err.status:"")+": "+t(key)+(uncertain?" "+t("checkCreate"):"");
     }else if(role!=="head")msg.textContent=t("askHead");
     else msg.textContent=t("choose");
     $("gate-body").append(msg);
-    if(err&&!busy&&!uncertain){const b=document.createElement("button");b.type="button";b.className="primary";b.textContent=t("retry");b.onclick=load;$("gate-body").append(b)}
-    if(!busy&&!err&&role==="head"&&!run){
+    if(err&&!busy&&!uncertain&&!signedOut&&!logoutUnknown&&err.status!==401){const b=document.createElement("button");b.type="button";b.className="primary";b.textContent=t("retry");b.onclick=load;$("gate-body").append(b)}
+    if(!busy&&!err&&!signedOut&&!logoutUnknown&&A.permissions(role,run).create){
       const select=document.createElement("select");select.id="scenario-select";select.setAttribute("aria-label",t("scenario"));
       const allowed=catalog.filter(s=>C.ids.includes(s.id));
       if(!allowed.length)msg.textContent=t("catalogEmpty");
@@ -90,7 +102,7 @@
     text("presence",`${t("presence")}: ${((run.active_roles??[]).map(roleName).join(", ")||t("none"))}`);
     B.mount($("manual-board"),{run,session,lang,ui,refresh:render});
     $("published-board").hidden=!run.plans_visible;
-    $("chat-link").hidden=!(run.plans_visible&&run.my_role==="head"&&run.status==="open");
+    $("chat-link").hidden=!A.permissions(role,run).chat;
     if(!$("chat-link").hidden)$("chat-link").href="/chat?run="+encodeURIComponent(run.run_id);else $("chat-link").removeAttribute("href");
     if(!run.plans_visible){globalThis.BoardPolish?.apply(document,{run,session,plan:null,lang});}
     if(!run.plans_visible){clearPublished();return}
@@ -183,8 +195,22 @@
   function clearRun(){
     globalThis.BoardPolish?.reset();$("chat-link").hidden=true;$("chat-link").removeAttribute("href");session?.dispose();session=null;run=null;ui={task:null,staff:null,window:null,mobileStaff:null,base:"A",drag:null};selected="A";
     $("manual-board").replaceChildren();clearPublished();$("published-board").hidden=true;$("dashboard").hidden=true;
+    for(const id of ["scenario-id","scenario-title","scenario-info","role","run-info","presence"])text(id,"");
   }
-  function render(){renderStatic();renderGate();if(run&&!err&&!busy)renderBoard();renderCalendar()}
+  function render(){renderStatic();renderGate();if(run&&!err&&!busy&&A.permissions(role,run).authenticated)renderBoard();if(A.permissions(role,run).authenticated)renderCalendar();else{for(const id of ["calendar-grid","roster","selected-date","day-duty"])$(id).replaceChildren()}}
+  function denyAccess(error){
+    ++generation;clearRun();role=null;catalog=[];busy=false;err=error;
+    // Sign-out handles its own 401/403 result, but the protected DOM is cleared immediately.
+    if(!loggingOut){signedOut=false;logoutUnknown=false;render()}
+  }
+  async function logout(){
+    if(loggingOut||busy||session?.busy||(!A.permissions(role,run).logout&&!logoutUnknown))return;
+    if((session?.dirty||session?.conflict)&&!window.confirm(t("confirmLogout")))return;
+    const seq=++generation;loggingOut=true;clearRun();role=null;catalog=[];signedOut=false;logoutUnknown=false;err=null;busy=true;render();
+    try{await api.logout();signedOut=true}
+    catch(e){if(e.status===401)signedOut=true;else{logoutUnknown=true;err=e}}
+    finally{loggingOut=false;busy=false;render()}
+  }
   function installRun(r){
     session?.dispose();session=null;run=r;role=r?.my_role??role;selected=r?.result?.plan_id??(r?.proposals.some(p=>p.plan_id==="C")?"C":r?.proposals[0]?.plan_id)??"A";
     if(r?.my_role==="head"&&r.status==="open"&&r.manual.status==="pending"){
@@ -194,18 +220,18 @@
     return null;
   }
   async function load(){
-    if(busy||session?.dirty||session?.busy||session?.conflict)return;
-    const seq=++generation;clearRun();busy=true;err=null;render();
+    if(busy||loggingOut||signedOut||logoutUnknown||session?.dirty||session?.busy||session?.conflict)return;
+    const seq=++generation;clearRun();role=null;catalog=[];busy=true;err=null;render();
     let pending=null;
     try{const x=await api.initial(new URLSearchParams(location.search).get("run"));if(seq!==generation)return;role=x.run?.my_role??x.role;catalog=x.scenarios??[];pending=installRun(x.run??null)}
-    catch(e){if(seq!==generation)return;err=e;clearRun()}finally{if(seq===generation){busy=false;render()}}
+    catch(e){if(seq!==generation)return;err=e;clearRun();role=null;catalog=[]}finally{if(seq===generation){busy=false;render()}}
     if(pending&&session===pending)await pending.load();
   }
   async function create(id,mode){
     if(busy||run||role!=="head"||!C.ids.includes(id)||!catalog.some(s=>s.id===id)||uncertain)return;
     const seq=++generation;busy=true;err=null;render();
     let pending=null;
-    try{const r=await api.create(id,mode);if(seq!==generation)return;const u=new URL(location.href);u.searchParams.set("run",r.run_id);u.searchParams.delete("mode");u.searchParams.delete("scenario");history.replaceState(null,"",u);pending=installRun(r)}
+    try{const r=await api.create(id,mode);if(seq!==generation)return;if(r.my_role!==role){denyAccess(C.fail("forbidden",403));return}const u=new URL(location.href);u.searchParams.set("run",r.run_id);u.searchParams.delete("mode");u.searchParams.delete("scenario");history.replaceState(null,"",u);pending=installRun(r)}
     catch(e){if(seq!==generation)return;err=e;uncertain=!e.status||e.status>=500;clearRun()}finally{if(seq===generation){busy=false;render()}}
     if(pending&&session===pending)await pending.load();
   }
@@ -213,9 +239,15 @@
   $("year").onchange=e=>{year=Number(e.target.value);renderCalendar()};
   $("month").onchange=e=>{month=Number(e.target.value);renderCalendar()};
   $("refresh-run").onclick=load;
+  $("logout-button").onclick=logout;
   $("chat-link").onclick=e=>{if(session?.dirty||session?.busy||session?.conflict){e.preventDefault();$("manual-board").scrollIntoView({block:"start"});$("d-status")?.focus();window.alert(lang==="en"?"Save or reconcile the private draft before leaving the board.":"Збережіть або звірте приватну чернетку перед переходом до переговорів.")}};
   globalThis.addEventListener("beforeunload",e=>{if(session?.dirty||session?.busy||session?.conflict){e.preventDefault();e.returnValue=""}});
   globalThis.addEventListener("popstate",()=>{const id=new URLSearchParams(location.search).get("run");if((run?.run_id??null)!==id){if(session?.dirty||session?.busy||session?.conflict){location.reload();return}load()}});
-  globalThis.addEventListener("pageshow",e=>{if(e.persisted&&!session?.dirty&&!session?.busy&&!session?.conflict)load()});
+  globalThis.addEventListener("pagehide",()=>{$("dashboard").hidden=true;$("task-detail").hidden=true});
+  globalThis.addEventListener("pageshow",e=>{if(e.persisted){++generation;clearRun();role=null;catalog=[];busy=false;loggingOut=false;signedOut=false;logoutUnknown=false;err=null;load()}});
+  globalThis.addEventListener("focus",()=>{if(document.visibilityState==="visible"&&!busy&&!loggingOut&&!signedOut&&!logoutUnknown&&A.permissions(role,run).authenticated){
+    const prior=generation,priorRole=role;
+    api.me().then(current=>{if(prior===generation&&current!==priorRole)denyAccess(C.fail("forbidden",403))}).catch(()=>{});
+  }});
   render();load();
 })();
