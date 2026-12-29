@@ -10,8 +10,8 @@ class InvalidPlan(ValueError):
     """Код помилки відповідає контракту API v2."""
 
 
-def measure(scenario: Scenario, assignments: list[Assignment]) -> Metrics:
-    if not assignments:
+def measure(scenario: Scenario, assignments: list[Assignment], *, allow_empty: bool = False) -> Metrics:
+    if not assignments and not allow_empty:
         raise InvalidPlan("empty_plan")
     tasks = {t.id: t for t in scenario.tasks}
     staff = {p.id: p for p in scenario.staff}
@@ -73,10 +73,13 @@ def measure(scenario: Scenario, assignments: list[Assignment]) -> Metrics:
     )
 
 
+def validate_metrics(actual: Metrics, supplied: Metrics) -> None:
+    if not isclose(actual.spread_pp, supplied.spread_pp, rel_tol=0, abs_tol=1e-8):
+        raise InvalidPlan("metrics_mismatch")
+    if actual.model_dump(exclude={"spread_pp"}) != supplied.model_dump(exclude={"spread_pp"}):
+        raise InvalidPlan("metrics_mismatch")
+
+
 def validate_plan(scenario: Scenario, plan: Plan) -> None:
     """Перевірити збережені підсумки без повторного розподілу завдань."""
-    actual = measure(scenario, plan.assignments)
-    if not isclose(actual.spread_pp, plan.metrics.spread_pp, rel_tol=0, abs_tol=1e-8):
-        raise InvalidPlan("metrics_mismatch")
-    if actual.model_dump(exclude={"spread_pp"}) != plan.metrics.model_dump(exclude={"spread_pp"}):
-        raise InvalidPlan("metrics_mismatch")
+    validate_metrics(measure(scenario, plan.assignments), plan.metrics)
