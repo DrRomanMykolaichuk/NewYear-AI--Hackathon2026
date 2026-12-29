@@ -21,11 +21,11 @@ CREATE TABLE IF NOT EXISTS staff (
 CREATE TABLE IF NOT EXISTS capacity (
     scenario_id text,
     staff_id text,
-    window integer,
+    "window" integer,
     hours integer NOT NULL CHECK (hours >= 0),
-    PRIMARY KEY (scenario_id, staff_id, window),
+    PRIMARY KEY (scenario_id, staff_id, "window"),
     FOREIGN KEY (scenario_id, staff_id) REFERENCES staff(scenario_id, id),
-    FOREIGN KEY (scenario_id, window) REFERENCES windows(scenario_id, number)
+    FOREIGN KEY (scenario_id, "window") REFERENCES windows(scenario_id, number)
 );
 CREATE TABLE IF NOT EXISTS tasks (
     scenario_id text REFERENCES scenarios(id),
