@@ -28,6 +28,10 @@ class Store:
             for scenario in scenarios:
                 sid = scenario["id"]
                 if conn.execute("SELECT 1 FROM scenarios WHERE id=%s", (sid,)).fetchone():
+                    # Refresh display labels only; historical run snapshots stay immutable.
+                    for p in scenario["staff"]:
+                        conn.execute("UPDATE staff SET name=%s WHERE scenario_id=%s AND id=%s AND name IS DISTINCT FROM %s",
+                                     (p["name"], sid, p["id"], p["name"]))
                     continue
                 conn.execute("INSERT INTO scenarios VALUES (%s,%s,%s,%s)", (sid, scenario["title"], scenario["event"], scenario["budget"]))
                 for w in scenario["windows"]:
