@@ -4,7 +4,8 @@ import os
 import re
 import secrets
 from dataclasses import dataclass, field
-from time import monotonic
+from datetime import datetime, timezone
+from time import monotonic, time
 from urllib.parse import urlsplit
 from uuid import UUID
 
@@ -21,6 +22,7 @@ LOGIN = "__Host-dept-login"
 SESSION = "__Host-dept-session"
 LOGIN_TTL = 300
 SESSION_TTL = 4 * 60 * 60
+MAX_REVIEW = 24 * 60 * 60
 COOKIE = dict(path="/", secure=True, httponly=True, samesite="lax")
 AUTH_PATHS = {"/auth/login", "/auth/callback"}
 PRIVATE = re.compile(r"/api/v2/runs/[^/]+/(manual|chat|turns)(?:/.*)?")
@@ -33,6 +35,7 @@ class Settings:
     client_id: str = field(repr=False)
     client_secret: str = field(repr=False)
     ids: tuple[int, int, int] = field(repr=False)
+    review_until: int | None = None
 
     def __post_init__(self):
         if (not re.fullmatch(r"https://[a-z0-9-]+(?:\.[a-z0-9-]+)+(?::[1-9][0-9]{0,4})?", self.origin)
@@ -53,8 +56,15 @@ class Settings:
         values = [os.getenv("DEPT_" + role.upper() + "_ID", "") for role in ROLES]
         if not all(re.fullmatch(r"[1-9][0-9]{0,19}", value) for value in values):
             raise ValueError("Invalid S5 role configuration")
+        cutoff = os.getenv("DEPT_REVIEW_UNTIL")
+        until = None
+        if cutoff is not None:
+            if not re.fullmatch(r"[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z", cutoff):
+                raise ValueError("DEPT_REVIEW_UNTIL requires a UTC timestamp")
+            stamp = datetime.strptime(cutoff, "%Y-%m-%dT%H:%M:%SZ")
+            until = int(stamp.replace(tzinfo=timezone.utc).timestamp())
         return cls(os.getenv("DEPT_ORIGIN", ""), os.getenv("DEPT_CLIENT_ID", ""),
-                   os.getenv("DEPT_CLIENT_SECRET", ""), tuple(map(int, values)))
+                   os.getenv("DEPT_CLIENT_SECRET", ""), tuple(map(int, values)), until)
 
 
 @dataclass(repr=False)
@@ -88,12 +98,31 @@ def destination(request: Request):
 
 
 class SharedAccess:
-    def __init__(self, settings: Settings, *, transport=None, clock=monotonic):
+    def __init__(self, settings: Settings, *, transport=None, clock=monotonic, wall_clock=time):
         self.config = settings
         self.transport = transport
         self.clock = clock
+        self.wall_clock = wall_clock
+        self.deadline = None
+        if settings.review_until is not None:
+            remaining = settings.review_until - wall_clock()
+            if not 0 < remaining <= MAX_REVIEW:
+                raise ValueError("Review must end within the next 24 hours")
+            self.deadline = clock() + remaining
         self.pending: dict[str, Pending] = {}
         self.sessions: dict[str, Session] = {}
+
+    def review_remaining(self):
+        # Спільна межа для всіх ролей. Зміна системного годинника не подовжує доступ.
+        if self.deadline is None:
+            return None
+        seconds = min(self.deadline - self.clock(), self.config.review_until - self.wall_clock())
+        if seconds <= 0:
+            self.deadline = min(self.deadline, self.clock())
+            self.pending.clear()
+            self.sessions.clear()
+            return 0
+        return seconds
 
     def install(self, app: FastAPI):
         app.middleware("http")(self.guard)
@@ -118,6 +147,10 @@ class SharedAccess:
     async def guard(self, request: Request, call_next):
         self.prune()
         response = await self.route(request, call_next)
+        if self.review_remaining() == 0:
+            response = deny(401)
+            for key in (SESSION, LOGIN):
+                response.delete_cookie(key, **COOKIE)
         response.headers["Cache-Control"] = "no-store"
         response.headers["Referrer-Policy"] = "no-referrer"
         response.headers["X-Content-Type-Options"] = "nosniff"
@@ -127,6 +160,8 @@ class SharedAccess:
     async def route(self, request, call_next):
         if request.headers.getlist("host") != [self.config.origin.removeprefix("https://")]:
             return deny()
+        if self.review_remaining() == 0:
+            return deny(401)
         path = request.scope["path"]
         if request.method == "GET" and path in AUTH_PATHS:
             return await call_next(request)
@@ -213,16 +248,20 @@ class SharedAccess:
             return deny(503)
         if role is None:
             return deny()
+        remaining = self.review_remaining()
+        if remaining == 0:
+            return deny(401)
+        lifetime = SESSION_TTL if remaining is None else remaining
         if len(self.sessions) >= 64:
             return deny(503)
         key = secrets.token_urlsafe(32)
-        self.sessions[key] = Session(self.clock() + SESSION_TTL, role)
+        self.sessions[key] = Session(self.clock() + lifetime, role)
         target = attempt.target
         if role != "head" and target.startswith("/chat?"):
             target = target.replace("/chat?", "/?", 1)
         response = RedirectResponse(target, status_code=303)
         response.delete_cookie(LOGIN, **COOKIE)
-        response.set_cookie(SESSION, key, max_age=SESSION_TTL, **COOKIE)
+        response.set_cookie(SESSION, key, max_age=max(1, int(lifetime)), **COOKIE)
         return response
 
     async def logout(self, request: Request):

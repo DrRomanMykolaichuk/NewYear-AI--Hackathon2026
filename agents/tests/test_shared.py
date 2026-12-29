@@ -5,6 +5,7 @@ import base64
 import hashlib
 import os
 import unittest
+from dataclasses import replace
 from unittest.mock import AsyncMock, patch
 from urllib.parse import parse_qs, urlsplit
 from uuid import uuid4
@@ -79,6 +80,25 @@ def browser(app):
 
 
 class ConfigTests(unittest.TestCase):
+    def test_review_has_one_fixed_utc_deadline(self):
+        env = dict(DEPT_ORIGIN=SITE, DEPT_CLIENT_ID="app", DEPT_CLIENT_SECRET="synthetic",
+                   DEPT_HEAD_ID="1", DEPT_EDUCATION_ID="2", DEPT_RESEARCH_ID="3")
+        with patch.dict(os.environ, env, clear=True):
+            self.assertIsNone(Settings.read().review_until)
+            for invalid in ("", "tomorrow", "2027-02-30T12:00:00Z", "2027-01-01T00:00:00"):
+                os.environ["DEPT_REVIEW_UNTIL"] = invalid
+                with self.assertRaises(ValueError):
+                    Settings.read()
+            os.environ["DEPT_REVIEW_UNTIL"] = "2027-01-01T00:00:00Z"
+            config = Settings.read()
+        end = config.review_until
+        self.assertEqual(end, 1798761600)
+        for now in (end - 86401, end, end + 1):
+            with self.assertRaises(ValueError):
+                SharedAccess(config, wall_clock=lambda: now)
+        restarted = SharedAccess(config, clock=lambda: 0, wall_clock=lambda: end - 17)
+        self.assertEqual(restarted.review_remaining(), 17)
+
     def test_fail_closed(self):
         for ids in ((1, 2), (1, 1, 2), (0, 2, 3), (1, "2", 3), (True, 2, 3)):
             with self.assertRaises(ValueError):
@@ -114,6 +134,53 @@ class SessionTests(unittest.IsolatedAsyncioTestCase):
                               clock=lambda: self.clock)
         self.app = create_app(access=access, tools=self.tools)
         self.client = await self.enterAsyncContext(browser(self.app))
+
+    def review(self):
+        self.wall = 1000
+        access = SharedAccess(replace(SETTINGS, review_until=1000 + 86400),
+                              transport=httpx.MockTransport(self.identity.respond),
+                              wall_clock=lambda: self.wall, clock=lambda: self.clock)
+        return access, create_app(access=access, tools=self.tools)
+
+    async def test_review_ends_for_all_three_roles(self):
+        access, app = self.review()
+        clients = [await self.enterAsyncContext(browser(app)) for _ in IDS]
+        for uid, client in zip(IDS, clients):
+            r = await self.identity.login(client, uid)
+            self.assertEqual(r.status_code, 303)
+            self.assertIn("Max-Age=86400", str(r.headers.get_list("set-cookie")))
+        self.clock = 86340
+        self.wall += 86340
+        for client, role in zip(clients, ROLES):
+            self.assertEqual((await client.get(ME)).json(), {"my_role": role})
+        again = await self.identity.login(clients[0], 1)
+        self.assertIn("Max-Age=60;", str(again.headers.get_list("set-cookie")))
+        pending = await self.identity.begin(clients[1], "late", 2)
+        calls = self.identity.calls
+        self.clock += 60
+        self.wall -= 600
+        for client in clients:
+            for path in (ME, "/", "/auth/login", "/chat", RUNS):
+                self.assertEqual((await client.get(path)).status_code, 401)
+            self.assertNotIn(SESSION, client.cookies)
+        r = await clients[1].get("/auth/callback", params=pending)
+        self.assertEqual((r.status_code, self.identity.calls), (401, calls))
+        self.assertFalse(access.sessions or access.pending)
+        self.tools.call.assert_not_awaited()
+
+    async def test_review_expires_during_callback(self):
+        access, app = self.review()
+        async def finish_late(*args):
+            self.wall += 86400
+            return "head"
+        async with browser(app) as client:
+            with patch.object(access, "identify", finish_late):
+                self.assertEqual((await self.identity.login(client, 1)).status_code, 401)
+            self.assertNotIn(SESSION, client.cookies)
+            self.assertFalse(access.sessions or access.pending)
+            self.wall -= 100
+            self.assertEqual((await client.get("/auth/login")).status_code, 401)
+            self.tools.call.assert_not_awaited()
 
     async def test_anonymous_and_fixed_host(self):
         for path in (ME, RUNS, "/index.html", "/s32-app.js", "/docs", "/openapi.json",
