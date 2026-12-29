@@ -108,6 +108,11 @@ class Store:
         if not row["plans_visible"]:
             row["negotiation"] = {"base_plan_id": None, "status": "explain_only" if row["scenario"]["id"] == "week-01" else "ready", "summary": "", "accepted_count": 0}
         row["recommendations"] = []
+        if row["plans_visible"]:
+            from datetime import timezone
+            row["recommendations"] = cur.execute("SELECT role,plan_id,reason,updated_at FROM recommendations WHERE run_id=%s ORDER BY role", (rid,)).fetchall()
+            for item in row["recommendations"]:
+                item["updated_at"] = item["updated_at"].astimezone(timezone.utc).isoformat()
         row["result"] = None
         return row
 
@@ -349,3 +354,45 @@ class Store:
             cur.execute("UPDATE runs SET revision=%s WHERE run_id=%s", (revision,rid))
             state["revision"] = revision
             return {"ok": True, "dialogue": self._dialogue_view(cur,state)}
+
+
+    def save_recommendation(self, run_id, expected_revision, plan_id, reason, actor_role):
+        """Replace only the trusted caller's own recommendation and retain history."""
+        if not allowed("recommendation", actor_role):
+            return {"ok": False, "error": "forbidden"}
+        try:
+            rid = UUID(str(run_id))
+        except (ValueError, TypeError):
+            return {"ok": False, "error": "not_found"}
+        with self.pg.connect(DATABASE) as conn, conn.cursor(row_factory=dict_row) as cur:
+            state = cur.execute("SELECT revision,status,mode FROM runs WHERE run_id=%s FOR UPDATE",
+                                (rid,)).fetchone()
+            if state is None:
+                return {"ok": False, "error": "not_found"}
+            fixed = cur.execute("SELECT fixed FROM manual_drafts WHERE run_id=%s", (rid,)).fetchone()["fixed"]
+            if state["mode"] == "human_first" and not fixed:
+                return {"ok": False, "error": "manual_required"}
+            if state["status"] != "open":
+                return {"ok": False, "error": "finished"}
+            if type(expected_revision) is not int or expected_revision < 0:
+                return {"ok": False, "error": "invalid_input"}
+            if expected_revision != state["revision"]:
+                return {"ok": False, "error": "stale_revision"}
+            if not isinstance(reason, str) or not 1 <= len(reason.strip()) <= 300:
+                return {"ok": False, "error": "invalid_input"}
+            if plan_id not in ("A", "B", "C", "D") or not cur.execute(
+                "SELECT 1 FROM plans WHERE run_id=%s AND plan_id=%s", (rid, plan_id)
+            ).fetchone():
+                return {"ok": False, "error": "unknown_plan"}
+            reason = reason.strip()
+            revision = state["revision"] + 1
+            cur.execute("""INSERT INTO recommendations (run_id,role,plan_id,reason)
+                           VALUES (%s,%s,%s,%s)
+                           ON CONFLICT (run_id,role) DO UPDATE
+                           SET plan_id=EXCLUDED.plan_id,reason=EXCLUDED.reason,updated_at=now()""",
+                        (rid,actor_role,plan_id,reason))
+            cur.execute("""INSERT INTO recommendation_history (run_id,revision,role,plan_id,reason)
+                           VALUES (%s,%s,%s,%s,%s)""",
+                        (rid,revision,actor_role,plan_id,reason))
+            cur.execute("UPDATE runs SET revision=%s WHERE run_id=%s", (revision,rid))
+            return {"ok": True, "run": self._run(cur,rid)}
