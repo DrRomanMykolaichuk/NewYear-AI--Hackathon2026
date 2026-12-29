@@ -20,12 +20,19 @@ function node(tag, text, cls = "") {
   el.className = cls;
   return el;
 }
+function updateRoom() {
+  globalThis.MeetingRoomDesign?.mount(run, dialogue);
+}
+recipient.addEventListener("change", updateRoom);
 function controls() {
+  const wasDisabled = recipient.disabled;
   id("send").disabled = busy || needsRead || closed() || !input.value.trim();
   id("refresh").disabled = busy;
   input.disabled = recipient.disabled = busy || !dialogue || closed();
   id("compose").hidden = closed();
   id("closed").hidden = !closed();
+  // Перебудовуємо кнопки адресатів при зміні доступу, а не при кожній літері.
+  if (wasDisabled !== recipient.disabled || !dialogue) updateRoom();
 }
 function context() {
   const {negotiation:n, pending, working_plan:plan} = dialogue;
@@ -103,6 +110,7 @@ function render() {
     thread.append(row);
   }
   thread.scrollTop = thread.scrollHeight;
+  updateRoom();
 }
 async function request(url, body) {
   const res = await fetch(url, {cache:"no-store", signal:AbortSignal.timeout(20000),

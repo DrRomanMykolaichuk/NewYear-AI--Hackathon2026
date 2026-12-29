@@ -50,6 +50,9 @@ class ChatIntegration(unittest.IsolatedAsyncioTestCase):
             r = await c.get(page)
             self.assertEqual(r.status_code, 200)
             self.assertIn("/?run="+rid, r.text)
+            self.assertIn('href="/assets/meeting-room.css"', r.text)
+            self.assertIn('src="/assets/meeting-room.js"', r.text)
+            self.assertLess(r.text.index("/assets/meeting-room.js"), r.text.index("/chat/chat.js"))
             for ext in ("css", "js"):
                 self.assertEqual((await c.get("/chat/chat."+ext+"?run="+rid)).status_code, 200)
             body = message("Чому не вистачило годин на R3?", 0, "P4")
