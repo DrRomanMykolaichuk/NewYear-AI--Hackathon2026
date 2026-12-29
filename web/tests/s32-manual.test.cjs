@@ -22,6 +22,7 @@ function makeServer(C,F,role="head"){
       const f=clone(F[b.scenario_id]);if(!f)fail("not_found",404);
       const id="00000000-0000-4000-8000-"+String(++seq).padStart(12,"0"),mode=b.mode??"standard";
       const {proposals}=f;
+      f.negotiation={base_plan_id:null,status:b.scenario_id==="week-01"?"explain_only":"ready",summary:"",accepted_count:0};
       const run={...f,run_id:id,rules_version:2,mode,plans_visible:mode==="standard",manual:{status:"pending",source:null},proposals:mode==="standard"?proposals:[],my_role:role,active_roles:[role]};
       const draft={run_id:id,revision:0,draft_revision:0,source:"blank",assignments:[],metrics:measure(run.scenario,[])};
       runs[id]={run,draft,proposals};return publicRun(runs[id]);
@@ -54,7 +55,7 @@ async function test(C,M,F){
  const reject=async(fn,code)=>{let e;try{await fn()}catch(x){e=x}ok(e?.code===code,"expected "+code+", got "+e?.code)};
  const server=makeServer(C,F),api=C.api(server.fetch);
  ok((await api.initial(null)).scenarios.length===3,"catalogue");
- const old={...C.clone(F["week-01"]),run_id:"11111111-1111-4111-8111-111111111111"};
+ const old={...C.clone(F["week-01"]),run_id:"11111111-1111-4111-8111-111111111111",negotiation:{base_plan_id:null,status:"explain_only",summary:"",accepted_count:0}};
  ok(C.checkRun(old).mode==="standard","S2 migration");
  let r=await api.create("week-01"),x=new M.Session(r,api);
  ok(r.plans_visible&&r.proposals.length===2,"standard");await x.load();ok(!x.canCommit&&x.local.assignments.length===0,"empty");

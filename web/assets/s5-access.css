@@ -1,0 +1,14 @@
+/* S5 · contrast-safe cover and access controls. Text is never rendered on the bright photo. */
+[hidden]{display:none!important}
+.platform-cover{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);min-height:180px;margin:10px 0 16px;overflow:hidden;border-radius:13px;background:#152a46;color:#fff;box-shadow:0 3px 12px #24364d15}
+.cover-copy{padding:clamp(18px,3vw,36px);align-self:center;min-width:0;background:#152a46;color:#fff}
+.cover-copy .cover-kicker{font-size:12px;font-weight:750;color:#c7e5ff;letter-spacing:.06em;text-transform:uppercase;margin:0 0 9px}
+.cover-copy h2{font-size:clamp(24px,3.4vw,44px);line-height:1.13;font-weight:750;margin:0 0 9px;color:#fff;overflow-wrap:anywhere}
+.cover-copy p{font-size:clamp(14px,1.4vw,17px);color:#e2efff;margin:0;line-height:1.5}
+.cover-image{background:#5c9bc7 url("/assets/platform-cover.webp") center right/cover no-repeat;min-width:0;position:relative}
+.cover-image:before{content:"";position:absolute;inset:0;background:linear-gradient(90deg,#152a46 0%,#152a4633 27%,transparent 65%)}
+.platform-cover.compact{min-height:108px}.platform-cover.compact .cover-copy{padding:15px 24px}.platform-cover.compact h2{font-size:clamp(23px,2.4vw,30px)}.platform-cover.compact .cover-kicker{margin-bottom:4px}
+.auth-action{display:inline-flex;align-items:center;justify-content:center;min-height:40px;padding:8px 14px;border-radius:8px;background:#24364d;color:#fff;text-decoration:none;font-size:13px;font-weight:700;white-space:normal}.auth-action:hover{background:#275fb6}.auth-action:focus-visible,#logout-button:focus-visible{outline:3px solid #275fb6;outline-offset:3px}
+.workspace:has(>nav[hidden]){grid-template-columns:minmax(0,1fr)}#account-role{overflow-wrap:anywhere}#logout-button{min-height:40px}
+@media(max-width:760px){.platform-cover{grid-template-columns:minmax(0,1fr);min-height:0}.cover-copy{padding:19px}.cover-image{height:124px;background-position:center 45%}.cover-image:before{background:linear-gradient(180deg,#152a46 0%,#152a4600 35%)}.platform-cover.compact .cover-image{display:none}.platform-cover.compact .cover-copy{padding:14px 18px}.top-actions{flex-wrap:wrap}}
+@media(prefers-reduced-motion:reduce){.platform-cover,.auth-action{transition:none}}
