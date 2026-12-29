@@ -1,4 +1,4 @@
-"""Приватний запуск S2 з кореня репозиторію: python -m uvicorn agents.app:app."""
+"""Приватний запуск S3.1 з кореня репозиторію: python -m uvicorn agents.app:app."""
 
 import os
 from contextlib import asynccontextmanager
@@ -10,9 +10,11 @@ from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import TypeAdapter, ValidationError
 
+from .evaluation import InvalidPlan, validate_plan
 from .gateway import ROOT, StdioTools, ToolError, server_parameters
 from .models import (
     MCP_RULES_VERSION,
+    SCENARIO_WINDOWS,
     CatalogItem,
     CreateRun,
     Role,
@@ -53,7 +55,7 @@ def create_app(*, role: Role | None = None, tools: StdioTools | None = None) -> 
         finally:
             await client.close()
 
-    app = FastAPI(title="Віртуальна кафедра · S2", lifespan=lifespan)
+    app = FastAPI(title="Віртуальна кафедра · S3.1", lifespan=lifespan)
     api = APIRouter(prefix="/api/v2")
 
     @app.middleware("http")
@@ -84,7 +86,7 @@ def create_app(*, role: Role | None = None, tools: StdioTools | None = None) -> 
             raise ToolError() from exc
 
     def view(run: Run) -> RunView:
-        # У S2 активний лише оператор цієї приватної інсталяції.
+        # До S5 активний лише оператор цієї приватної інсталяції.
         return RunView(**run.model_dump(), my_role=role, active_roles=[role])
 
     @api.get("/me")
@@ -94,15 +96,20 @@ def create_app(*, role: Role | None = None, tools: StdioTools | None = None) -> 
     @api.get("/scenarios")
     async def scenarios() -> list[CatalogItem]:
         catalog = await read_model(list[CatalogItem], "list_scenarios", "scenarios")
-        return [row for row in catalog if row.id == "week-01"]
+        available = [row for row in catalog if row.id in SCENARIO_WINDOWS]
+        if len({row.id for row in available}) != len(available):
+            raise ToolError()
+        return available
 
     @api.post("/runs", status_code=201)
     async def create_run(body: CreateRun) -> RunView:
         if role != "head":
             raise HTTPException(403, "forbidden")
-        if body.scenario_id != "week-01":
+        if body.scenario_id not in SCENARIO_WINDOWS:
             raise HTTPException(404, "not_found")
         scenario = await read_model(Scenario, "get_scenario", "scenario", scenario_id=body.scenario_id)
+        if scenario.id != body.scenario_id:
+            raise ToolError()
         try:
             plans = [make_plan(scenario, key) for key in ("A", "B")]
         except EmptyPlan:
@@ -125,6 +132,11 @@ def create_app(*, role: Role | None = None, tools: StdioTools | None = None) -> 
         run = await read_model(Run, "get_run", "run", run_id=str(run_id))
         if run.run_id != run_id:
             raise ToolError()
+        try:
+            for plan in run.proposals:
+                validate_plan(run.scenario, plan)
+        except InvalidPlan as exc:
+            raise ToolError() from exc
         return view(run)
 
     app.include_router(api)

@@ -149,6 +149,45 @@ class ApiTest(unittest.IsolatedAsyncioTestCase):
             self.assertEqual(result.status_code, 503)
             self.assertEqual(result.json(), {"detail": "mcp_unavailable"})
 
+    async def test_s2_mcp_does_not_get_local_scenario_fallback(self):
+        async with browser(self.tools) as client:
+            for sid in ("grant-01", "course-01"):
+                response = await client.post(RUNS, json={"scenario_id": sid})
+                self.assertEqual((response.status_code, response.json()), (404, {"detail": "not_found"}))
+            self.assertEqual([line.split()[1] for line in self.calls()], ["get_scenario"] * 2)
+
+    async def test_corrupt_metrics_are_not_served(self):
+        async with browser(self.tools) as client:
+            run = (await client.post(RUNS, json=CREATE)).json()
+            uid = run["run_id"]
+            path = self.tmp / uid
+            raw = json.loads(path.read_text(encoding="utf-8"))
+            raw["proposals"][0]["metrics"]["spent"] += 1
+            path.write_text(json.dumps(raw), encoding="utf-8")
+            response = await client.get(f"{RUNS}/{uid}")
+            self.assertEqual(
+                (response.status_code, response.json()), (503, {"detail": "mcp_unavailable"})
+            )
+            self.assertEqual([line.split()[1] for line in self.calls()].count("create_run"), 1)
+
+    async def test_wrong_scenario_cannot_start_a_run(self):
+        class WrongCatalog:
+            async def call(self, name, field, **arguments):
+                week = json.loads((ROOT / "mcp_db/data/week-01.json").read_text(encoding="utf-8"))
+                if name == "list_scenarios":
+                    return [week, week]
+                if name == "get_scenario":
+                    return week
+                raise AssertionError("Unexpected write")
+
+            async def close(self):
+                pass
+
+        async with browser(WrongCatalog()) as client:
+            self.assertEqual((await client.get(API + "/scenarios")).status_code, 503)
+            response = await client.post(RUNS, json={"scenario_id": "grant-01"})
+            self.assertEqual(response.status_code, 503)
+
     async def test_read_only_role_and_wrong_run(self):
         async with browser(self.tools) as client:
             original = (await client.post(RUNS, json=CREATE)).json()
