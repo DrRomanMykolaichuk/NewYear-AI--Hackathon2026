@@ -4,7 +4,7 @@ No fetch, no private storage, no second composer, no negotiation logic. */
  "use strict";
  const ids=["P1","P2","P3","P4","P5"];
  function view(run,dialogue,recipient){
-   if(!run||run.my_role!=="head"||!run.plans_visible||!dialogue||run.run_id!==dialogue.run_id||run.revision>dialogue.revision)return null;
+   if(!run||run.my_role!=="head"||run.plans_visible!==true||!dialogue||run.run_id!==dialogue.run_id||!Number.isInteger(run.revision)||!Number.isInteger(dialogue.revision)||run.revision>dialogue.revision||!Array.isArray(run.scenario?.staff)||!ids.every(id=>run.scenario.staff.some(p=>p.id===id)))return null;
    const pending=dialogue.pending,required=new Set(pending?.required||[]),agreed=new Set(pending?.consents||[]);
    return ids.map(id=>({id,name:run.scenario.staff.find(p=>p.id===id)?.name||id,active:recipient===id,status:required.has(id)?agreed.has(id)?"agreed":"waiting":"none"}));
  }
@@ -24,7 +24,7 @@ No fetch, no private storage, no second composer, no negotiation logic. */
    const selected=d.activeElement?.dataset?.meetingRecipient;
    team.replaceChildren(el("h2",t("Співробітники","Staff")),el("p",t("Адресат розмови","Conversation recipient")));
    for(const p of [{id:"all",name:t("Усі співробітники","All staff"),active:recipient.value==="all",status:"none"},...members]){
-     const b=el("button",undefined,"meeting-person");b.type="button";b.dataset.meetingRecipient=p.id;b.disabled=recipient.disabled;b.setAttribute("aria-pressed",String(p.active));if(p.id!=="all")b.append(avatar(p.id));const label=el("span");label.append(el("strong",p.id==="all"?p.name:p.id+" · "+p.name));if(p.id!=="all")label.append(el("small",status(p)));b.append(label);b.onclick=()=>{if(recipient.disabled)return;recipient.value=p.id;recipient.dispatchEvent(new Event("change",{bubbles:true}));mount(run,dialogue)};team.append(b);
+     const b=el("button",undefined,"meeting-person");b.type="button";b.dataset.meetingRecipient=p.id;b.disabled=recipient.disabled;b.setAttribute("aria-pressed",String(p.active));if(p.id!=="all")b.append(avatar(p.id));const label=el("span");label.append(el("strong",p.id==="all"?p.name:p.id+" · "+p.name));if(p.id!=="all")label.append(el("small",status(p)));b.append(label);b.onclick=()=>{if(recipient.disabled)return;recipient.value=p.id;recipient.dispatchEvent(new Event("change",{bubbles:true}))};team.append(b);
    }
    if(selected)team.querySelector('[data-meeting-recipient="'+selected+'"]')?.focus();
    let table=d.getElementById("meeting-table");if(!table){table=el("div",undefined,"meeting-table");table.id="meeting-table";offer.parentElement.prepend(table)}
