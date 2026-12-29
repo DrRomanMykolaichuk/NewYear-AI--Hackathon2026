@@ -7,6 +7,7 @@ from psycopg.rows import dict_row
 from psycopg.types.json import Jsonb
 
 from .cluster import DATABASE
+from .permissions import allowed
 from .validators import InvalidPlan, manual_metrics, validate_manual_source, validate_manual_candidate
 
 ROOT = Path(__file__).resolve().parent
@@ -69,7 +70,7 @@ class Store:
             return self._scenario(cur, sid)
 
     def create_run(self, sid, rules_version, proposals, actor_role, validate, mode="standard"):
-        if actor_role != "head":
+        if not allowed("create_run", actor_role):
             return {"ok":False,"error":"forbidden"}
         if mode not in ("standard", "human_first"):
             return {"ok":False,"error":"invalid_input"}
@@ -122,7 +123,7 @@ class Store:
 
     @staticmethod
     def _manual_state(cur, run_id, actor_role, lock=False):
-        if actor_role != "head":
+        if not allowed("manual", actor_role):
             return None, "forbidden"
         try:
             rid = UUID(str(run_id))
@@ -223,7 +224,7 @@ class Store:
 
     @staticmethod
     def _dialogue_access(cur, run_id, actor_role, lock=False):
-        if actor_role != "head":
+        if not allowed("dialogue", actor_role):
             return None, "forbidden"
         try:
             rid = UUID(str(run_id))
