@@ -1,0 +1,76 @@
+-- S2: catalog and immutable initial run snapshots.
+CREATE TABLE IF NOT EXISTS scenarios (
+    id text PRIMARY KEY,
+    title text NOT NULL,
+    event text NOT NULL,
+    budget integer NOT NULL CHECK (budget >= 0)
+);
+CREATE TABLE IF NOT EXISTS windows (
+    scenario_id text REFERENCES scenarios(id),
+    number integer CHECK (number > 0),
+    PRIMARY KEY (scenario_id, number)
+);
+CREATE TABLE IF NOT EXISTS staff (
+    scenario_id text REFERENCES scenarios(id),
+    id text,
+    name text NOT NULL,
+    position integer NOT NULL CHECK (position >= 0),
+    PRIMARY KEY (scenario_id, id),
+    UNIQUE (scenario_id, position)
+);
+CREATE TABLE IF NOT EXISTS capacity (
+    scenario_id text,
+    staff_id text,
+    window integer,
+    hours integer NOT NULL CHECK (hours >= 0),
+    PRIMARY KEY (scenario_id, staff_id, window),
+    FOREIGN KEY (scenario_id, staff_id) REFERENCES staff(scenario_id, id),
+    FOREIGN KEY (scenario_id, window) REFERENCES windows(scenario_id, number)
+);
+CREATE TABLE IF NOT EXISTS tasks (
+    scenario_id text REFERENCES scenarios(id),
+    id text,
+    title text NOT NULL,
+    area text NOT NULL CHECK (area IN ('teaching','research','mentoring')),
+    hours integer NOT NULL CHECK (hours > 0),
+    cost integer NOT NULL CHECK (cost >= 0),
+    due integer NOT NULL,
+    priority boolean NOT NULL,
+    position integer NOT NULL CHECK (position >= 0),
+    PRIMARY KEY (scenario_id, id),
+    UNIQUE (scenario_id, position),
+    FOREIGN KEY (scenario_id, due) REFERENCES windows(scenario_id, number)
+);
+CREATE TABLE IF NOT EXISTS eligibility (
+    scenario_id text,
+    task_id text,
+    staff_id text,
+    candidate_order integer NOT NULL CHECK (candidate_order >= 0),
+    PRIMARY KEY (scenario_id, task_id, staff_id),
+    UNIQUE (scenario_id, task_id, candidate_order),
+    FOREIGN KEY (scenario_id, task_id) REFERENCES tasks(scenario_id, id),
+    FOREIGN KEY (scenario_id, staff_id) REFERENCES staff(scenario_id, id)
+);
+CREATE TABLE IF NOT EXISTS runs (
+    run_id uuid PRIMARY KEY,
+    scenario_snapshot jsonb NOT NULL CHECK (jsonb_typeof(scenario_snapshot) = 'object'),
+    rules_version text NOT NULL CHECK (length(rules_version) > 0),
+    revision integer NOT NULL DEFAULT 0 CHECK (revision >= 0),
+    status text NOT NULL DEFAULT 'open' CHECK (status IN ('open','approved')),
+    created_at timestamptz NOT NULL DEFAULT now()
+);
+CREATE TABLE IF NOT EXISTS plans (
+    run_id uuid REFERENCES runs(run_id),
+    plan_id text CHECK (plan_id IN ('A','B','C')),
+    payload jsonb NOT NULL CHECK (jsonb_typeof(payload) = 'object' AND payload ? 'plan_id' AND payload->>'plan_id' IS NOT NULL AND payload->>'plan_id' = plan_id),
+    PRIMARY KEY (run_id, plan_id)
+);
+CREATE TABLE IF NOT EXISTS dialogue (
+    run_id uuid PRIMARY KEY REFERENCES runs(run_id),
+    negotiation jsonb NOT NULL CHECK (jsonb_typeof(negotiation) = 'object'),
+    working_plan jsonb,
+    pending jsonb
+);
+-- Future sprint tables for turns, recommendations and decisions are deferred.
+-- S2 only inserts runs and initial plans; later write operations must enforce
+-- snapshot immutability and revision checks in transactions.
