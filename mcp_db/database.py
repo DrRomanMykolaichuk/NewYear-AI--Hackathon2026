@@ -29,7 +29,7 @@ class Store:
             for pos, p in enumerate(scenario["staff"]):
                 conn.execute("INSERT INTO staff VALUES (%s,%s,%s,%s)", (sid,p["id"],p["name"],pos))
                 for w,h in p["capacity"].items():
-                    conn.execute("INSERT INTO capacity VALUES (%s,%s,%s,%s)", (sid,p["id"],int(w),h))
+                    conn.execute('INSERT INTO capacity (scenario_id, staff_id, "window", hours) VALUES (%s,%s,%s,%s)', (sid,p["id"],int(w),h))
             for pos,t in enumerate(scenario["tasks"]):
                 conn.execute("INSERT INTO tasks VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s)", (sid,t["id"],t["title"],t["area"],t["hours"],t["cost"],t["due"],t["priority"],pos))
                 for order,pid in enumerate(t["eligible"]):
@@ -47,7 +47,7 @@ class Store:
         s["windows"] = [r["number"] for r in cur.execute("SELECT number FROM windows WHERE scenario_id=%s ORDER BY number", (sid,)).fetchall()]
         s["staff"] = cur.execute("SELECT id,name FROM staff WHERE scenario_id=%s ORDER BY position", (sid,)).fetchall()
         for p in s["staff"]:
-            p["capacity"] = {str(r["window"]):r["hours"] for r in cur.execute("SELECT window,hours FROM capacity WHERE scenario_id=%s AND staff_id=%s ORDER BY window", (sid,p["id"])).fetchall()}
+            p["capacity"] = {str(r["window"]):r["hours"] for r in cur.execute('SELECT "window",hours FROM capacity WHERE scenario_id=%s AND staff_id=%s ORDER BY "window"', (sid,p["id"])).fetchall()}
         s["tasks"] = cur.execute("SELECT id,title,area,hours,cost,due,priority FROM tasks WHERE scenario_id=%s ORDER BY position", (sid,)).fetchall()
         for t in s["tasks"]:
             t["eligible"] = [r["staff_id"] for r in cur.execute("SELECT staff_id FROM eligibility WHERE scenario_id=%s AND task_id=%s ORDER BY candidate_order", (sid,t["id"])).fetchall()]
