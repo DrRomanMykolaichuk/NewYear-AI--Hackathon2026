@@ -1,4 +1,4 @@
-"""S4 MCP entry point: python -m mcp_db.server."""
+"""S5 MCP entry point: python -m mcp_db.server."""
 import logging
 import sys
 from typing import Any
@@ -71,6 +71,18 @@ def build_server(store: Store) -> FastMCP:
         """Persist a structured dialogue turn and optionally publish C atomically."""
         return store.append_turn(run_id, expected_revision, actor_role, turn_id,
                                  input, replies, dialogue_state, candidate)
+
+    @mcp.tool()
+    def save_recommendation(run_id: str, expected_revision: int, plan_id: str,
+                            reason: str, actor_role: str) -> dict[str, Any]:
+        """Save only the trusted coordinator's caller-role recommendation."""
+        return store.save_recommendation(run_id, expected_revision, plan_id, reason, actor_role)
+
+    @mcp.tool()
+    def commit_turn(run_id: str, expected_revision: int, plan_id: str,
+                    reason: str, actor_role: str) -> dict[str, Any]:
+        """Approve one published plan for the trusted coordinator's head role."""
+        return store.commit_turn(run_id, expected_revision, plan_id, reason, actor_role)
 
     return mcp
 
