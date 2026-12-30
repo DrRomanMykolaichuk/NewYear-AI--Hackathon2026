@@ -11,6 +11,21 @@ def validate_transition(state, new, candidate, bases, history, events, seq):
         return error
     if not isinstance(n["summary"], str) or type(n["accepted_count"]) is not int:
         return error
+    # A group poll is an opinion-only round, not an exchange or consent.
+    replies = events[1:]
+    if events[0]["recipient"] == "all" and (
+        len(replies) >= 2 and all(e["kind"] == "answer" for e in replies)
+    ):
+        if (old["base_plan_id"] not in ("A", "B")
+                or len(replies) != 5
+                or {e["author"] for e in replies} != {"P1","P2","P3","P4","P5"}
+                or any(e["recipient"] != "head" or e["offer_id"] is not None
+                       or e.get("source") not in ("rules","local_model","fallback")
+                       for e in replies)
+                or candidate is not None
+                or new != {k: state[k] for k in ("negotiation","working_plan","pending")}):
+            return error
+        return None
     scenario = state["scenario_snapshot"]
     if scenario["id"] == "week-01":
         return None if candidate is None and new == {k:state[k] for k in new} else error

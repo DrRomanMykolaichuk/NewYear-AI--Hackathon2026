@@ -194,3 +194,28 @@ CREATE TABLE IF NOT EXISTS exercise_variants (
     scenario_snapshot jsonb NOT NULL CHECK (jsonb_typeof(scenario_snapshot) = 'object'),
     PRIMARY KEY (variant_id, variant_version)
 );
+
+-- S6.2: immutable scoring profile; missing rows identify historical runs.
+CREATE TABLE IF NOT EXISTS run_weights (
+    run_id uuid PRIMARY KEY REFERENCES runs(run_id),
+    formula_version text NOT NULL CHECK (formula_version = 'score-v1'),
+    weights jsonb NOT NULL CHECK (
+        jsonb_typeof(weights) = 'object'
+        AND weights ?& ARRAY['ontime','coverage','reserve','balance']
+        AND weights - ARRAY['ontime','coverage','reserve','balance'] = '{}'::jsonb
+        AND jsonb_typeof(weights->'ontime') = 'number'
+        AND jsonb_typeof(weights->'coverage') = 'number'
+        AND jsonb_typeof(weights->'reserve') = 'number'
+        AND jsonb_typeof(weights->'balance') = 'number'
+        AND (weights->>'ontime')::numeric >= 0
+        AND (weights->>'coverage')::numeric >= 0
+        AND (weights->>'reserve')::numeric >= 0
+        AND (weights->>'balance')::numeric >= 0
+        AND (weights->>'ontime')::numeric + (weights->>'coverage')::numeric
+          + (weights->>'reserve')::numeric + (weights->>'balance')::numeric > 0
+    ),
+    created_at timestamptz NOT NULL DEFAULT now()
+);
+-- Instructor-defined profiles are private and must not be overridden by clients.
+ALTER TABLE exercise_assignments ADD COLUMN IF NOT EXISTS scoring_weights jsonb;
+-- Applicability of criteria and assignment profile equality are checked by Store.

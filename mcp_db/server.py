@@ -1,4 +1,4 @@
-"""S6.1 MCP entry point: python -m mcp_db.server."""
+"""S6.2 MCP entry point: python -m mcp_db.server."""
 import logging
 import sys
 from typing import Any
@@ -27,9 +27,9 @@ def build_server(store: Store) -> FastMCP:
         return {"ok": True, "scenario": scenario} if scenario is not None else {"ok": False, "error": "not_found"}
 
     @mcp.tool()
-    def create_run(scenario_id: str, rules_version: str, proposals: list[dict[str, Any]], actor_role: str, mode: str = "standard", creation_id: str | None = None, actor_ref: str | None = None, exercise_id: str | None = None) -> dict[str, Any]:
+    def create_run(scenario_id: str, rules_version: str, proposals: list[dict[str, Any]], actor_role: str, mode: str = "standard", creation_id: str | None = None, actor_ref: str | None = None, exercise_id: str | None = None, weights: dict[str, Any] | None = None) -> dict[str, Any]:
         """Validate initial A/B proposals and persist an independent run."""
-        return store.create_run(scenario_id, rules_version, proposals, actor_role, validate_initial_plans, mode=mode, creation_id=creation_id, actor_ref=actor_ref, exercise_id=exercise_id)
+        return store.create_run(scenario_id, rules_version, proposals, actor_role, validate_initial_plans, mode=mode, creation_id=creation_id, actor_ref=actor_ref, exercise_id=exercise_id, weights=weights)
 
     @mcp.tool()
     def get_exercise_conditions(exercise_id: str, actor_ref: str, actor_role: str) -> dict[str, Any]:
@@ -93,6 +93,11 @@ def build_server(store: Store) -> FastMCP:
                     reason: str, actor_role: str, actor_ref: str | None = None) -> dict[str, Any]:
         """Approve one published plan for the trusted coordinator's head role."""
         return store.commit_turn(run_id, expected_revision, plan_id, reason, actor_role, actor_ref=actor_ref)
+
+    @mcp.tool()
+    def get_analysis_context(run_id: str, actor_ref: str, actor_role: str) -> dict[str, Any]:
+        """Read the permitted published scoring snapshot for the coordinator."""
+        return store.get_analysis_context(run_id, actor_ref, actor_role)
 
     return mcp
 
