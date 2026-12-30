@@ -281,7 +281,7 @@ class Store:
     def _dialogue_view(cur, state):
         messages = cur.execute(
             """SELECT seq, turn_id, author, recipient, text, created_at,
-                      kind, offer_id FROM messages WHERE run_id=%s ORDER BY seq""",
+                      kind, offer_id, source FROM messages WHERE run_id=%s ORDER BY seq""",
             (state["run_id"],),
         ).fetchall()
         from datetime import timezone
@@ -341,7 +341,7 @@ class Store:
             events = [{"author": "head", "recipient": input["recipient"],
                        "text": input["text"], "kind": "question", "offer_id": None}]
             for reply in replies:
-                if not isinstance(reply, dict) or set(reply) != {"author","recipient","text","kind","offer_id"}:
+                if not isinstance(reply, dict) or set(reply) not in ({"author","recipient","text","kind","offer_id"}, {"author","recipient","text","kind","offer_id","source"}):
                     return {"ok": False, "error": "invalid_input"}
                 if reply["author"] not in ("P1","P2","P3","P4","P5","coordinator"):
                     return {"ok": False, "error": "invalid_input"}
@@ -350,6 +350,8 @@ class Store:
                 if reply["kind"] not in ("answer","clarify","reject","proposal","counter","accept","agreement","close") or (reply["offer_id"] is not None and not isinstance(reply["offer_id"], str)):
                     return {"ok": False, "error": "invalid_agreement"}
                 if not isinstance(reply["text"], str) or not reply["text"].strip():
+                    return {"ok": False, "error": "invalid_input"}
+                if "source" in reply and reply["source"] not in ("rules","local_model","fallback"):
                     return {"ok": False, "error": "invalid_input"}
                 events.append(reply)
             from .negotiation import validate_transition
@@ -374,10 +376,10 @@ class Store:
                         (rid,turn_id,revision,Jsonb(input),Jsonb(dialogue_state),Jsonb(candidate) if candidate is not None else None))
             for offset, event in enumerate(events, 1):
                 cur.execute("""INSERT INTO messages
-                    (run_id,seq,turn_id,author,recipient,text,created_at,kind,offer_id)
-                    VALUES (%s,%s,%s,%s,%s,%s,now(),%s,%s)""",
+                    (run_id,seq,turn_id,author,recipient,text,created_at,kind,offer_id,source)
+                    VALUES (%s,%s,%s,%s,%s,%s,now(),%s,%s,%s)""",
                     (rid,seq+offset,turn_id,event["author"],event["recipient"],
-                     event["text"],event["kind"],event["offer_id"]))
+                     event["text"],event["kind"],event["offer_id"],event.get("source")))
             cur.execute("UPDATE runs SET revision=%s WHERE run_id=%s", (revision,rid))
             state["revision"] = revision
             return {"ok": True, "dialogue": self._dialogue_view(cur,state)}
