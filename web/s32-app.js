@@ -34,15 +34,35 @@
   const statusKey=s=>s==="approved"?"approved":"open";
   const areas=[["teaching","#275fb6"],["research","#7952a1"],["mentoring","#207656"]];
   const chip=s=>`<span class="chip">${esc(s)}</span>`;
-  function planName(p){return C.translate(p.title,lang)}
-  function planReason(p){return C.translate(p.reason,lang)}
+  const lab=globalThis.DecisionLab,L=globalThis.DecisionLabCore;
+  const labLink=document.createElement("a");
+  labLink.href="#decision-lab";labLink.dataset.needsRun="";
+  $("nav").querySelector('[href="#negotiations"]').before(labLink);
+  const decision=createDecisionPanel($("decision-form"),api,next=>{
+    if(run?.run_id!==next.run_id||role!==next.my_role||run.revision>next.revision)return;
+    if(session?.editable&&next.status==="open"){
+      run=next;
+      session.poll().catch(e=>denyAccess(e));
+    }else if(session?.dirty&&next.status==="approved"){
+      session.reconcileFixed(next);run=next;
+    }else installRun(next);
+    render();
+  });
+  function planName(p){if(lang==="en"&&p.plan_id==="D")return "My plan D";return C.translate(p.title,lang)}
+  function planReason(p){
+    if(lang==="en"&&p.plan_id==="D")return `Started from ${run.manual.source==="blank"?"an empty board":"a copy of "+run.manual.source}. Assigned ${p.assignments.length} of ${run.scenario.tasks.length} tasks.`;
+    return C.translate(p.reason,lang)}
   function note(n){
     if(lang==="uk")return n.text;
+    if(n.text==="Завідувач залишив завдання без виконавця.")return "The department head left this task unassigned.";
+    if(n.text.startsWith("Завідувач призначив "))return n.text.replace("Завідувач призначив ","Assigned to ").replace("вікно ","window ").replace("Вчасно.","On time.").replace("Пізніше строку","Past the deadline");
     const tr={"Бюджет вичерпано.":"Budget exhausted.","P1 і P2 не мають вільних годин.":"P1 and P2 have no hours remaining.","P2: 0 год, P3: 2 год; потрібно 6.":"P2: 0 h, P3: 2 h; 6 h required.","P4: 2 год резерву; потрібно 4. Приймає P5.":"P4: 2 h remaining; 4 h required. P5 accepts."};
     const extra={"P4: 2 год резерву; потрібно 4. На відмові бюджет не списано.":"P4: 2 h remaining; 4 h required. No budget deducted on refusal.","P5 приймає R3: 4 год, 3 із 5 доступних од. Залишок бюджету 2.":"P5 accepts R3: 4 h, 3 of 5 available units. Budget remaining: 2."};return tr[n.text]??extra[n.text]??`${t("source")}: ${n.text}`;
   }
   function renderStatic(){
-    document.documentElement.lang=lang;document.title=t("brand")+" — S5";
+    labLink.textContent=lang==="en"?"Decision Lab":"Лабораторія рішень";
+    document.querySelector(".brand .eyebrow").textContent="Academic Strategy Board · S6.2";
+    document.documentElement.lang=lang;document.title=t("brand")+" — S6.2";
     document.querySelectorAll("[data-i18n]").forEach(el=>el.textContent=t(el.dataset.i18n));
     document.querySelectorAll("[data-lang]").forEach(el=>el.setAttribute("aria-pressed",String(el.dataset.lang===lang)));
     text("mode",t("live"));$("switch-mode").textContent=t("openDemo");$("switch-mode").href="./s3.1/index.html?mode=mock";
@@ -79,7 +99,7 @@
       const key=err.status===401?"login":err.status===403?"forbidden":err.status===404?"notFound":err.status===503||err.code==="network"?"unavailable":err.code==="invalid_response"?"invalid":"generic";
       msg.textContent=t("error")+(err.status?" · HTTP "+err.status:"")+": "+t(key)+(uncertain?" "+t("checkCreate"):"");
       if(err.code==="exercise_locked")msg.textContent=lang==="en"?"Exercise locked. Check the assigned mode, scenario and existing attempt.":"Вправу заблоковано. Перевірте призначений режим, сценарій та наявну спробу.";
-      if(err.status===422)msg.textContent=lang==="en"?"Check the request and exercise UUID.":"Перевірте параметри запиту та UUID вправи.";
+      if(err.code==="invalid_weights")msg.textContent=lang==="en"?"Check the weights.":"Перевірте ваги оцінювання.";else if(err.status===422)msg.textContent=lang==="en"?"Check the request and exercise UUID.":"Перевірте параметри запиту та UUID вправи.";
     }else if(role!=="head")msg.textContent=t("askHead");
     else msg.textContent=t("choose");
     $("gate-body").append(msg);
@@ -117,7 +137,16 @@
       exercise.id="exercise-id";exercise.placeholder=lang==="en"?"Exercise UUID (optional)":"UUID призначеної вправи (за наявності)";
       exercise.setAttribute("aria-label",exercise.placeholder);
       exercise.value=exerciseId;exercise.oninput=()=>{exerciseId=exercise.value.trim()};
-      $("gate-body").append(list,select,modeBox,exercise,b);
+      const weights=document.createElement("details");
+      weights.hidden=!!exerciseId;
+      weights.innerHTML=`<summary>${lang==="en"?"Custom weights":"Змінити ваги оцінювання"} · 45/25/15/15</summary>
+        <div id="profile-fields">${L.keys.map((key,i)=>`<label>${(lang==="en"?["On time","Coverage","Budget reserve","Balance"]:["Своєчасність","Охоплення","Резерв бюджету","Баланс"])[i]}<input type="number" min="0" step="any" data-profile="${key}"></label>`).join("")}</div>`;
+      weights.querySelectorAll("input").forEach(input=>{
+        const k=input.dataset.profile;input.value=(profile??L.defaults)[k];
+        input.oninput=()=>{profile={...(profile??L.defaults),[k]:input.value}};
+      });
+      exercise.addEventListener("input",()=>{weights.hidden=!!exerciseId});
+      $("gate-body").append(list,select,modeBox,exercise,weights,b);
     }
   }
   function renderBoard(){
@@ -171,6 +200,8 @@
       const reason=document.createElement("p");reason.textContent=c.reason;$("negotiation-changes").append(reason);
       for(const note of c.notes){const line=document.createElement("small");line.className="change-note";line.textContent=note.task_id+" · "+note.text;$("negotiation-changes").append(line)}
     }
+    lab.mount($("decision-lab"),run,{lang,loadAnalysis:()=>api.analysis(run),previewAnalysis:w=>api.analysis(run,w)});
+    decision.mount(run,lang,!!(session?.dirty||session?.busy||session?.conflict&&!session.conflict.match));
     $("public-comparison").innerHTML=B.table(run,run.proposals,lang);
     for(const r of ["education","research"]){
       const rec=Array.isArray(run.recommendations)?run.recommendations.find(x=>x.role===r):run.recommendations?.[r];
@@ -217,6 +248,7 @@
     $("roster").innerHTML=schedule.map(a=>`<div class="roster-row ${a.day===day?"active":""}"><div><strong>${esc(localizedDate(year,month,a.day))}</strong><small>${esc(t("dutyKind"))}</small></div><span>${esc(a.id+" · "+name(a.id))}</span></div>`).join("");
   }
   function clearPublished(){
+    lab.reset();decision.reset();
     for(const id of ["metrics","plans","group-metrics","comparison","board","timeline-grid","team","competency","negotiation-changes","public-comparison"]){$(id).replaceChildren()}
     for(const id of ["analytics-source","summary","balance","negotiation-status","negotiation-summary","rec-education","rec-research","final"])text(id,"");
   }
@@ -244,7 +276,12 @@
     if(r?.my_role==="head"&&r.status==="open"&&r.manual.status==="pending"){
       const current=new M.Session(r,api,x=>{if(session!==x)return;run=x.run;if(x.notice==="fixed")selected="D";
         const focus=document.activeElement?.id;
+        const card=document.activeElement?.closest(".d-task")?.dataset.id;
         render();
+        if(card&&document.activeElement===document.body){
+          const target=Array.from($("manual-board").querySelectorAll(".d-task")).find(e=>e.dataset.id===card&&e.getClientRects().length&&!e.disabled);
+          (target??$("d-task-select")??$("d-status"))?.focus({preventScroll:true});
+        }
         if(focus&&$(focus)&&document.activeElement===document.body)$(focus).focus({preventScroll:true})});
       session=current;return current;
     }
@@ -258,19 +295,21 @@
     catch(e){if(seq!==generation)return;err=e;clearRun();role=null;catalog=[]}finally{if(seq===generation){busy=false;render()}}
     if(pending&&session===pending)await pending.load();
   }
-  let exerciseId="";
+  let exerciseId="",profile=null;
   async function create(id,mode,op=null,readOnly=false){
     if(busy||run||role!=="head"||!C.ids.includes(id)||!catalog.some(s=>s.id===id)||(uncertain&&!op))return;
     if(!op){
       if(pendingCreation()){render();return}
       try{
-        op={id,mode,key:crypto.randomUUID(),exercise:exerciseId};
+        const weights=exerciseId||!profile?undefined:Object.fromEntries(L.keys.map(k=>[k,profile[k]===""?NaN:Number(profile[k])]));
+        if(weights&&!L.validWeights(weights)){alert(lang==="en"?"Enter four nonnegative weights with a positive sum.":"Вкажіть чотири невід’ємні ваги з додатною сумою.");return}
+        op={id,mode,key:crypto.randomUUID(),exercise:exerciseId,weights};
         sessionStorage.setItem(storageKey,JSON.stringify(op));
       }catch{window.alert(lang==="en"?"Enable tab storage and use HTTPS.":"Дозвольте зберігання даних вкладки та відкрийте сайт через HTTPS.");return}
     }
     const seq=++generation;busy=true;err=null;render();
     let pending=null;
-    try{const r=readOnly?await api.recoverCreation(op):await api.create(id,mode,op.key,op.exercise);if(seq!==generation)return;if(r.my_role!==role){denyAccess(C.fail("forbidden",403));return}const u=new URL(location.href);u.searchParams.set("run",r.run_id);u.searchParams.delete("mode");u.searchParams.delete("scenario");history.replaceState(null,"",u);sessionStorage.removeItem(storageKey);uncertain=false;pending=installRun(r)}
+    try{const r=readOnly?await api.recoverCreation(op):await api.create(id,mode,op.key,op.exercise,op.weights);if(seq!==generation)return;if(r.my_role!==role){denyAccess(C.fail("forbidden",403));return}const u=new URL(location.href);u.searchParams.set("run",r.run_id);u.searchParams.delete("mode");u.searchParams.delete("scenario");history.replaceState(null,"",u);sessionStorage.removeItem(storageKey);uncertain=false;pending=installRun(r)}
     catch(e){if(seq!==generation)return;err=e;uncertain=readOnly||!e.status||e.status>=500||(e.status===409&&e.code!=="exercise_locked");
       if(!uncertain)sessionStorage.removeItem(storageKey);
       clearRun()}finally{if(seq===generation){busy=false;render()}}
@@ -280,15 +319,16 @@
   $("year").onchange=e=>{year=Number(e.target.value);renderCalendar()};
   $("month").onchange=e=>{month=Number(e.target.value);renderCalendar()};
   $("refresh-run").onclick=()=>{
+    if(decision.pending())return syncBoard();
     if(session?.editable&&(session.dirty||session.conflict))return session.conflict?session.recover():syncBoard();
     if(session?.conflict?.terminal)return syncBoard();
     return load();
   };
   $("logout-button").onclick=logout;
   function leavingDraft(){
-    return session?.busy||(!session?.conflict?.match&&(session?.dirty||session?.conflict));
+    return decision.pending()||session?.busy||(!session?.conflict?.match&&(session?.dirty||session?.conflict));
   }
-  $("chat-link").onclick=e=>{if(leavingDraft()){e.preventDefault();$("manual-board").scrollIntoView({block:"start"});$("d-status")?.focus();window.alert(lang==="en"?"Save or reconcile the private draft before leaving the board.":"Збережіть або звірте приватну чернетку перед переходом до переговорів.")}};
+  $("chat-link").onclick=e=>{if(decision.pending()){e.preventDefault();$("decision-reason")?.focus();window.alert(lang==="en"?"Finish the decision before leaving.":"Завершіть роботу з рішенням перед переходом.");return}if(leavingDraft()){e.preventDefault();$("manual-board").scrollIntoView({block:"start"});$("d-status")?.focus();window.alert(lang==="en"?"Save or reconcile the private draft before leaving the board.":"Збережіть або звірте приватну чернетку перед переходом до переговорів.")}};
   globalThis.addEventListener("beforeunload",e=>{if(leavingDraft()){e.preventDefault();e.returnValue=""}});
   globalThis.addEventListener("popstate",()=>{const id=new URLSearchParams(location.search).get("run");if((run?.run_id??null)!==id){if(leavingDraft()){location.reload();return}load()}});
   globalThis.addEventListener("pagehide",()=>{$("dashboard").hidden=true;$("task-detail").hidden=true});
@@ -297,18 +337,29 @@
     const prior=generation,priorRole=role;
     api.me().then(current=>{if(prior===generation&&current!==priorRole)denyAccess(C.fail("forbidden",403))}).catch(()=>{});
   }});
+  function presence(r){
+    if(r.run_id!==run?.run_id)return;
+    run.active_roles=r.active_roles;
+    text("presence",`${t("presence")}: ${(r.active_roles??[]).map(roleName).join(", ")||t("none")}`);
+  }
   let pollSerial=0;
   async function syncBoard(){
     if(document.hidden||!run||busy||loggingOut||signedOut||logoutUnknown)return;
     const seq=generation,serial=++pollSerial;
     try{
-      if(session?.editable){await session.poll();return}
+      if(session?.editable){
+        const current=session;
+        const snapshot=await current.poll();
+        if(snapshot&&session===current)presence(snapshot);
+        return;
+      }
       const r=await api.read(run.run_id);
       if(seq!==generation||serial!==pollSerial||!run)return;
       if(r.my_role!==role){denyAccess(C.fail("forbidden",403));return}
+      presence(r);
       if(r.revision>run.revision){
         if(session?.conflict?.terminal){session.run=r;run=r}
-        else installRun(r);
+        else {const choice=selected;installRun(r);if(r.proposals.some(p=>p.plan_id===choice))selected=choice}
         render();
       }
     }catch(e){if(seq===generation&&(e.status===401||e.status===403))denyAccess(e)}

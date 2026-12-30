@@ -84,7 +84,7 @@ function createManual(C){
     reconcileFixed(r){
       const d=r.proposals.find(p=>p.plan_id==="D");
       const match=!!(this.local&&d&&equal(this.local,{source:r.manual.source,assignments:d.assignments}));
-      this.conflict={remoteRun:r,remote:null,terminal:true,match};
+      this.conflict=r.status==="approved"&&!d&&!this.dirty?null:{remoteRun:r,remote:null,terminal:true,match};
       this.run=r;this.error=null;this.notice="remote_fixed";
     }
     async poll(){
@@ -103,12 +103,19 @@ function createManual(C){
         this.lastApplied=ticket;
         const prior=this.conflict?.remote??this.saved;
         if(d.revision<prior.revision||d.draft_revision<prior.draft_revision)return;
-        if(d.revision===prior.revision&&d.draft_revision===prior.draft_revision)return;
+        if(d.revision===prior.revision&&d.draft_revision===prior.draft_revision){
+          if(this.conflict?.pollFailure){this.conflict=null;this.notice="";this.emit()}
+          return r;
+        }
+        if(!this.dirty&&(!this.conflict||this.conflict.pollFailure)&&d.draft_revision===this.saved.draft_revision&&equal(this.local,d)){
+          this.run=r;this.saved=copy(d);this.conflict=null;this.notice="";this.emit();return r;
+        }
+        this.run=r;
         this.conflict={remoteRun:r,remote:d};this.notice="review";this.error=null;this.emit();
       }catch(e){
         if(!current())return;
         if(e.status===401||e.status===403)throw e;
-        if(!this.conflict){this.conflict={remote:null};this.notice="recovery";this.emit()}
+        if(!this.conflict){this.conflict={remote:null,pollFailure:true};this.notice="recovery";this.emit()}
       }
     }
     async recover(){

@@ -23,7 +23,7 @@ async function testS5(C,A,F){
   for(const r of ["head","education","research"]){
     role=r;calls=[];const landing=await api.initial(null);ok(landing.role===r,"role from server");ok(calls.map(x=>x.path).join(",")===(r==="head"?"/api/v2/me,/api/v2/scenarios":"/api/v2/me"),"role scoped catalogue "+r);
     calls=[];const got=await api.initial(id);ok(got.role===r&&got.run.run_id===id&&calls.length===2&&calls.every(c=>c.method==="GET"),"restore same id "+r);
-    const perm=A.permissions(r,got.run);ok(perm.read&&perm.logout&&perm.manual===(r==="head")&&perm.chat===(r==="head")&&!perm.approve&&!perm.recommend,"S5 permissions "+r);
+    const perm=A.permissions(r,got.run);ok(perm.read&&perm.logout&&perm.manual===(r==="head")&&perm.chat===(r==="head")&&perm.approve===(r==="head")&&perm.recommend===(r!=="head"),"S5 permissions "+r);
     ok(A.permissions(r,null).create===(r==="head"),"create only head");
     if(r!=="head"){calls=[];await reject(()=>api.draft(got.run),403);ok(!calls.length,"no private request");}
     else{calls=[];await reject(()=>api.draft(got.run),403);ok(calls.length===1&&denied.at(-1)===403,"server denial callback");}
