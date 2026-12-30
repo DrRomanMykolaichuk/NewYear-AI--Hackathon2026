@@ -591,3 +591,47 @@ class Store:
                 return {"ok": False, "error": "not_found"}
             record_exposure(cur,eid,actor_ref,"conditions")
             return {"ok": True, "scenario": row["scenario_snapshot"], "mode": row["mode"]}
+
+
+    def get_analysis_context(self, run_id, actor_ref, actor_role):
+        """Return a consistent public scoring snapshot, never private dialogue."""
+        if actor_role not in ("head", "education", "research"):
+            return {"ok": False, "error": "forbidden"}
+        if not isinstance(actor_ref, str) or not actor_ref.strip():
+            return {"ok": False, "error": "forbidden"}
+        try:
+            rid = UUID(str(run_id))
+        except (ValueError, TypeError):
+            return {"ok": False, "error": "not_found"}
+        with self.pg.connect(DATABASE, "reader") as conn, conn.cursor(row_factory=dict_row) as cur:
+            cur.execute("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ")
+            if not exercise_access(cur, rid, actor_ref):
+                return {"ok": False, "error": "not_found"}
+            run = self._run(cur, rid)
+            if run is None:
+                return {"ok": False, "error": "not_found"}
+            if not run["plans_visible"]:
+                return {"ok": False, "error": "manual_required"}
+            profile = cur.execute(
+                "SELECT formula_version,weights FROM run_weights WHERE run_id=%s",
+                (rid,)).fetchone()
+            weights = profile["weights"] if profile else dict(DEFAULT_WEIGHTS)
+            plans = []
+            for plan in run["proposals"]:
+                try:
+                    metrics = calculate_metrics(run["scenario"], plan["assignments"])
+                    if not _same_metric(metrics, plan["metrics"]):
+                        return {"ok": False, "error": "metrics_mismatch"}
+                    score_plan(run["scenario"], plan["assignments"], weights)
+                except InvalidPlan as exc:
+                    return {"ok": False, "error": str(exc)}
+                plans.append({"plan_id": plan["plan_id"],
+                              "assignments": plan["assignments"], "metrics": metrics})
+            return {"ok": True, "context": {
+                "run_id": run["run_id"], "revision": run["revision"],
+                "scenario": run["scenario"], "status": run["status"],
+                "formula_version": profile["formula_version"] if profile else "score-v1",
+                "weights": weights, "retrospective": profile is None,
+                "plans": plans, "event": None,
+                "approved_plan_id": run["result"]["plan_id"] if run["result"] else None,
+            }}
