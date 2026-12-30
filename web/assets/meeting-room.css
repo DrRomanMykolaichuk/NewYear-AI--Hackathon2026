@@ -3,7 +3,8 @@
 body.meeting-room{background:#edf2f6;color:var(--room-navy);padding:0 clamp(10px,2vw,28px) 20px}
 .meeting-room header,.meeting-room main{max-width:1500px}
 .meeting-room header{border-bottom:1px solid #cbd8e6}
-.meeting-room .brand img{width:35px;height:35px;object-fit:contain;border-radius:50%}
+header .brand img{display:block;flex:none;width:48px;height:48px;border-radius:50%;object-fit:contain}
+@media(max-width:760px){header .brand img{width:38px;height:38px}}
 .meeting-room .layout{display:grid;grid-template-columns:minmax(155px,19%) minmax(0,1fr) minmax(245px,27%);gap:12px;align-items:start}
 .meeting-room .meeting-team{grid-area:1/1;min-width:0;padding:10px;display:grid;gap:7px}
 .meeting-room .chat{grid-area:1/2;height:clamp(500px,calc(100dvh - 230px),830px)}
