@@ -18,6 +18,7 @@ from .decisions import check_choice, check_write
 from .creation import Conditions, actor_ref, creation_args, verify_operation
 from .coach import provider, suggest_question
 from .dialogue import Dialogue, Submission, respond
+from .events import Event, EventPreview, EventRequest, replan, verify_change
 from .evaluation import InvalidPlan, validate_plan
 from .gateway import ROOT, StdioTools, ToolError, server_parameters
 from .manual import check_versions, manual_plan, preview, require_plans_visible, verify_draft
@@ -50,11 +51,12 @@ ERRORS = {
     404: {"not_found"},
     409: {
         "stale_revision", "stale_draft", "manual_fixed", "manual_required",
-        "finished", "duplicate_turn", "chat_open", "creation_conflict", "exercise_locked",
+        "finished", "duplicate_turn", "chat_open", "creation_conflict", "exercise_locked", "event_exists",
     },
     422: {
         "invalid_input",
         "invalid_weights",
+        "invalid_event",
         "unknown_plan",
         "empty_plan",
         "unknown_id",
@@ -104,6 +106,8 @@ def create_app(*, role: Role | None = None, tools: StdioTools | None = None,
     async def invalid_request(request, exc):
         fields = {tuple(e["loc"][:2]) for e in exc.errors()}
         code = "invalid_weights" if ("body", "weights") in fields else "invalid_input"
+        if ("body", "event_code") in fields:
+            code = "invalid_event"
         return JSONResponse({"detail": code}, status_code=422)
 
     @app.exception_handler(ToolError)
@@ -241,6 +245,46 @@ def create_app(*, role: Role | None = None, tools: StdioTools | None = None,
     @api.get("/runs/{run_id}")
     async def get_run(request: Request, run_id: UUID) -> RunView:
         return view(request, await load_run(request, run_id))
+
+    @api.get("/runs/{run_id}/event")
+    async def event_link(request: Request, run_id: UUID) -> Event:
+        link = await read_model(Event, "get_event", "event", run_id=str(run_id),
+                                actor_ref=actor_ref(request), actor_role=request.state.role)
+        if run_id not in (link.parent_run_id, link.child_run_id):
+            raise ToolError()
+        return link
+
+    @api.post("/runs/{run_id}/events", status_code=201)
+    async def apply_event(request: Request, run_id: UUID, body: EventRequest, response: Response) -> RunView:
+        key = creation_args(request, required=True)
+        args = dict(run_id=str(run_id), actor_role=request.state.role, **body.model_dump())
+        async with creation_lock:
+            try:
+                existing = await recovered(request, key)
+            except ToolError as exc:
+                if exc.code != "not_found":
+                    raise
+            else:
+                # Match the full operation under the same lock as the original
+                # write, before looking at any later revision of the parent.
+                current = await read_model(Run, "create_event_run", "run", **args, **key,
+                                           event_version="event-v1", proposals=[])
+                response.status_code = 200
+                return view(request, check_snapshot(existing.run_id, current))
+
+            parent = await load_run(request, run_id)
+            preview = await read_model(EventPreview, "preview_event", ("scenario", "event_version", "changes"),
+                                       actor_ref=key["actor_ref"], **args)
+            verify_change(parent.scenario, preview.scenario, body.event_code, preview.changes)
+            plans = replan(preview.scenario)
+            child = await read_model(Run, "create_event_run", "run", **args, **key,
+                                     event_version=preview.event_version,
+                                     proposals=[p.model_dump(mode="json") for p in plans])
+            if (child.run_id == run_id or child.mode != parent.mode or child.scenario != preview.scenario
+                    or child.revision != 0 or child.status != "open" or child.manual.status != "pending"
+                    or child.proposals != (plans if parent.mode == "standard" else [])):
+                raise ToolError()
+            return view(request, check_snapshot(child.run_id, child))
 
     async def choice(request: Request, run_id: UUID, body: Choice, *, approve: bool) -> RunView:
         current = request.state.role

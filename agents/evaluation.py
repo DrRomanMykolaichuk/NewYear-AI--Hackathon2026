@@ -55,7 +55,8 @@ def measure(scenario: Scenario, assignments: list[Assignment], *, allow_empty: b
     for p in scenario.staff:
         capacity = sum(p.capacity.values())
         used = sum(hours[p.id].values())
-        loads.append(Fraction(used, capacity) if capacity else Fraction(0))
+        if capacity:
+            loads.append(Fraction(used, capacity))
     return Metrics(
         spent=spent,
         hours=hours,
@@ -67,7 +68,7 @@ def measure(scenario: Scenario, assignments: list[Assignment], *, allow_empty: b
         deferred=[tid for tid in tasks if tid not in assigned],
         qualified_count=len(assigned),
         overloaded_count=0,
-        spread_pp=float(100 * (max(loads) - min(loads))),
+        spread_pp=float(100 * (max(loads) - min(loads))) if loads else 0.0,
         groups=groups,
         grant_ready=grant_ready,
     )

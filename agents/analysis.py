@@ -7,6 +7,8 @@ from uuid import UUID
 from pydantic import Field
 
 from .evaluation import InvalidPlan, measure, validate_metrics
+from .events import Event
+from .report import adaptation, final_report
 from .gateway import ToolError
 from .manual import require_plans_visible
 from .models import Assignment, Metrics, Model, Number, PublishedId, Run, Scenario, Weights
@@ -18,6 +20,17 @@ class Published(Model):
     metrics: Metrics
 
 
+class BaselinePlan(Model):
+    plan_id: PublishedId
+    assignments: list[Assignment] = Field(min_length=1)
+
+
+class Baseline(Model):
+    revision: Number
+    scenario: Scenario
+    plans: list[BaselinePlan]
+
+
 class AnalysisContext(Model):
     run_id: UUID = Field(strict=False)
     revision: Number
@@ -27,7 +40,9 @@ class AnalysisContext(Model):
     weights: Weights
     retrospective: bool
     plans: list[Published]
-    event: None
+    event: Event | None
+    baseline: Baseline | None = None
+    adaptation: list[dict] = Field(default_factory=list)
     approved_plan_id: PublishedId | None
 
 
@@ -86,9 +101,11 @@ def analyze(run: Run, context: AnalysisContext, preview: Weights | None = None) 
             raise ToolError("metrics_mismatch") from exc
         assessment = contributions(run.scenario, actual, profile)
         plans.append(dict(plan_id=plan.plan_id, **assessment, hours=actual.hours, capacity=capacity, violations=[]))
-        if approved == plan.plan_id and preview is None:
-            summary = dict(plan_id=approved, score=assessment["score"], priority_ontime=actual.priority_ontime,
-                           priority_total=actual.priority_total, grant_ready=actual.grant_ready)
+    comparisons = adaptation(run, context, profile, contributions)
+    if approved and preview is None:
+        summary = final_report(run, plans, comparisons, profile)
     return dict(run_id=str(run.run_id), revision=run.revision, formula_version=context.formula_version,
                 weights=profile.model_dump(), retrospective=context.retrospective, plans=plans,
-                event=None, summary=summary)
+                event=context.event.model_dump(mode="json") if context.event else None,
+                baseline_revision=context.baseline.revision if context.baseline else None,
+                adaptation=comparisons, summary=summary)

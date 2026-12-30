@@ -61,6 +61,24 @@ def positions_for_poll(s: Scenario, plan: Plan) -> dict[str, Position]:
                 action = "Серед призначених робіт немає запізнень. Пропоную зберегти розподіл"
             if own and tasks[own[0].task_id].due == own[0].window:
                 action += f", щоб не порушити строк {own[0].task_id}"
+        if s.id == "grant-01":
+            if who == "P1" and member.capacity["1"] < tasks["G1"].hours:
+                resource += (f". Для G1 потрібно {tasks['G1'].hours} год до кінця першого вікна, "
+                             f"мій ліміт — {member.capacity['1']}. Вчасно виконати G1 не можу")
+            if who == "P3" and member.capacity["2"] == 0:
+                resource += ". У другому вікні ліміт 0 год. Взяти E3 у цьому вікні не можу"
+            if who == "P5" and not any(member.capacity.values()) and tasks["G3"].eligible == ["P5"]:
+                action = ("В обох вікнах ліміт 0 год. Лише я маю допуск до G3. "
+                          "Іншого виконавця немає, повна заявка до першого строку неможлива")
+            if who == "P5" and s.budget == 10:
+                resource += f". Бюджет {s.budget}, залишок {s.budget - plan.metrics.spent}"
+                if "G3" in plan.metrics.deferred:
+                    action = (f"Для G3 до першого строку потрібно {tasks['G3'].cost} од. "
+                              "Перегляньмо розподіл бюджету перед призначенням")
+            if "X1" in tasks and who in tasks["X1"].eligible:
+                current = next((a for a in plan.assignments if a.task_id == "X1"), None)
+                status = f"{current.staff_id}, вікно {current.window}" if current else "відкладено"
+                resource += f". X1 потребує 2 год до кінця першого вікна. У плані — {status}"
         result[who] = Position(who, work, resource, action)
     return result
 
