@@ -9,6 +9,7 @@ from psycopg.types.json import Jsonb
 from .cluster import DATABASE
 from .permissions import allowed
 from .scoring import DEFAULT_WEIGHTS, score_plan
+from .events import apply_event, EVENT_VERSION, EVENT_CODES
 from .exercises import exercise_access, lock_assignment, bind_assignment, record_exposure
 from .validators import InvalidPlan, manual_metrics, validate_manual_source, validate_manual_candidate, calculate_metrics, _same_metric
 
@@ -635,3 +636,52 @@ class Store:
                 "plans": plans, "event": None,
                 "approved_plan_id": run["result"]["plan_id"] if run["result"] else None,
             }}
+
+
+    def _event_parent(self, cur, rid, expected_revision, event_code, actor_ref, lock=False):
+        """Shared preconditions for preview and transactional creation."""
+        if event_code not in EVENT_CODES:
+            return None, "invalid_event"
+        if type(expected_revision) is not int or expected_revision < 0:
+            return None, "invalid_input"
+        state = cur.execute(
+            "SELECT run_id,revision,status,mode,scenario_snapshot FROM runs WHERE run_id=%s"
+            + (" FOR UPDATE" if lock else ""), (rid,)).fetchone()
+        if state is None or not exercise_access(cur, rid, actor_ref):
+            return None, "not_found"
+        if state["revision"] != expected_revision:
+            return None, "stale_revision"
+        if cur.execute("SELECT 1 FROM run_events WHERE parent_run_id=%s OR child_run_id=%s",
+                       (rid,rid)).fetchone():
+            return None, "event_conflict"
+        manual = cur.execute("SELECT fixed FROM manual_drafts WHERE run_id=%s",(rid,)).fetchone()
+        if not manual or not manual["fixed"]:
+            return None, "manual_required"
+        dialogue = cur.execute("SELECT negotiation,pending FROM dialogue WHERE run_id=%s",(rid,)).fetchone()
+        if dialogue["pending"] is not None or dialogue["negotiation"]["status"] not in (
+                "ready","explain_only","agreed","no_agreement"):
+            return None, "chat_open"
+        assignment = cur.execute("SELECT planned_event FROM exercise_assignments WHERE run_id=%s",
+                                 (rid,)).fetchone()
+        if assignment is not None and assignment["planned_event"] != event_code:
+            return None, "invalid_event"
+        return state, None
+
+    def preview_event(self, run_id, expected_revision, event_code, actor_ref, actor_role):
+        """Read-only preview of a server-owned event from the saved snapshot."""
+        if actor_role != "head" or not isinstance(actor_ref,str) or not actor_ref.strip():
+            return {"ok":False,"error":"forbidden"}
+        try:
+            rid = UUID(str(run_id))
+        except (ValueError,TypeError):
+            return {"ok":False,"error":"not_found"}
+        with self.pg.connect(DATABASE,"reader") as conn, conn.cursor(row_factory=dict_row) as cur:
+            cur.execute("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ")
+            state,error = self._event_parent(cur,rid,expected_revision,event_code,actor_ref)
+            if error:
+                return {"ok":False,"error":error}
+            try:
+                scenario,changes = apply_event(state["scenario_snapshot"],event_code)
+            except InvalidPlan as exc:
+                return {"ok":False,"error":str(exc)}
+            return {"ok":True,"scenario":scenario,"event_version":EVENT_VERSION,"changes":changes}
