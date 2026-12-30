@@ -62,6 +62,9 @@ function createCore(){
       valid(Object.keys(r).every(k=>["run_id","revision","status","rules_version","scenario","proposals","negotiation","recommendations","result","mode","plans_visible","manual","my_role","active_roles"].includes(k)));
     }
     for(const p of r.proposals){valid(typeof p.title==="string"&&typeof p.reason==="string"&&Array.isArray(p.notes)&&p.assignments?.length>0);checkMetrics(s,p.metrics,checkAssignments(s,p.assignments))}
+    valid(Array.isArray(r.recommendations)&&r.recommendations.length<=2&&new Set(r.recommendations.map(x=>x.role)).size===r.recommendations.length&&
+      r.recommendations.every(x=>["education","research"].includes(x.role)&&expected.includes(x.plan_id)&&typeof x.reason==="string"&&x.reason.trim().length>0));
+    if(r.status==="open")valid(r.result===null);
     if(r.status==="approved")valid(r.result&&r.proposals.some(p=>p.plan_id===r.result.plan_id));
     return r;
   }
@@ -73,9 +76,9 @@ function createCore(){
     valid(p&&Object.keys(p).every(k=>["metrics","can_finalize"].includes(k))&&typeof p.can_finalize==="boolean"&&p.can_finalize===(a.length>0));checkMetrics(run.scenario,p.metrics,a);return p;
   }
   function api(fetcher,{onDenied=()=>{}}={}){
-    async function request(path,method="GET",body){
+    async function request(path,method="GET",body,key){
       let response;
-      try{response=await fetcher("/api/v2"+path,{method,credentials:"same-origin",cache:"no-store",headers:body===undefined?{"Accept":"application/json"}:{"Accept":"application/json","Content-Type":"application/json"},...(body===undefined?{}:{body:JSON.stringify(body)})})}
+      try{response=await fetcher("/api/v2"+path,{method,credentials:"same-origin",cache:"no-store",headers:{Accept:"application/json",...(body===undefined?{}:{"Content-Type":"application/json"}),...(key?{"Idempotency-Key":key}:{})},...(body===undefined?{}:{body:JSON.stringify(body)})})}
       catch{throw fail("network")}
       if(response.status===204&&path==="/logout"&&method==="POST"&&response.ok)return null;
       let data;try{data=await response.json()}catch{data=null}
@@ -88,7 +91,29 @@ function createCore(){
     const versions=(r,d)=>{valid(integer(d.draft_revision)&&d.revision===r.revision);return {expected_revision:r.revision,expected_draft_revision:d.draft_revision}};
     return {
       async read(id){const r=checkRun(await request(path(id)));valid(r.run_id.toLowerCase()===id.toLowerCase());return r},
-      async create(id,mode="standard"){if(!ids.includes(id)||!modeOk(mode))throw fail("invalid_input",422);const r=checkRun(await request("/runs","POST",{scenario_id:id,mode}));valid(r.scenario.id===id&&r.mode===mode);return r},
+      async recoverCreation({id,mode,key}){
+        if(!uuidOk(key))throw fail("invalid_input",422);
+        const r=checkRun(await request("/run-creations/current","GET",undefined,key));
+        valid(r.scenario.id===id&&r.mode===mode);
+        return r;
+      },
+      async analysis(r,weights){
+        if(!r.plans_visible||!roleOk(r.my_role))throw fail("manual_required",409);
+        const url=path(r.run_id)+"/analysis";
+        return weights?request(url+"/preview","POST",{weights}):request(url);
+      },
+      async decide(r,plan_id,reason){
+        if(!roleOk(r.my_role)||!r.plans_visible||r.status!=="open")throw fail("forbidden",403);
+        if(!r.proposals.some(p=>p.plan_id===plan_id)||!reason.trim()||reason.trim().length>300)throw fail("invalid_input",422);
+        const head=r.my_role==="head";
+        const next=checkRun(await request(path(r.run_id)+(head?"/turns":"/recommendation"),head?"POST":"PUT",
+          {expected_revision:r.revision,plan_id,reason:reason.trim()}));
+        valid(next.run_id===r.run_id&&next.my_role===r.my_role&&next.revision===r.revision+1&&next.status===(head?"approved":"open"));
+        return next;
+      },
+      async create(id,mode="standard",key,exercise,weights){
+        if((key!==undefined&&!uuidOk(key))||(exercise&&!uuidOk(exercise)))throw fail("invalid_input",422);
+        if(!ids.includes(id)||!modeOk(mode))throw fail("invalid_input",422);const r=checkRun(await request("/runs","POST",{scenario_id:id,mode,...(exercise?{exercise_id:exercise}:weights?{weights}:{})},key));valid(r.scenario.id===id&&r.mode===mode);return r},
       async me(){const me=await request("/me");valid(me&&roleOk(me.my_role));return me.my_role},
       async initial(id){const role=await this.me();if(id!==null){const run=await this.read(id);if(run.my_role!==role){const e=fail("forbidden",403);onDenied(e);throw e}return {role,run}}if(role!=="head")return {role,scenarios:[]};const raw=await request("/scenarios");const list=Array.isArray(raw)?raw:raw.scenarios;valid(Array.isArray(list)&&list.every(s=>typeof s?.id==="string"&&typeof s.title==="string"&&typeof s.event==="string"));return {role,scenarios:list}},
       async logout(){const result=await request("/logout","POST");if(result!==null)throw invalid();return true},

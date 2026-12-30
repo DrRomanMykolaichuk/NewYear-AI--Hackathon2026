@@ -1,6 +1,8 @@
 /* S3.2 manual state machine. All official metrics come from HTTP. */
 function createManual(C){
-  const copy=C.clone, equal=(a,b)=>a.source===b.source&&C.same(a.assignments,b.assignments);
+  const copy=C.clone;
+  const triples=a=>a.assignments.map(({task_id,staff_id,window})=>[task_id,staff_id,window]).sort((x,y)=>x[0].localeCompare(y[0]));
+  const equal=(a,b)=>a.source===b.source&&C.same(triples(a),triples(b));
   function target(s,assignments,taskId,staffId,window){
     const t=s.tasks.find(x=>x.id===taskId),p=s.staff.find(x=>x.id===staffId);
     if(!t)return {ok:false,code:"unknown_id"};
@@ -79,12 +81,49 @@ function createManual(C){
       if(!this.canCommit)return false;
       return this.action(async()=>{const r=await this.api.finalize(this.run,this.saved);if(this.closed)return false;this.run=r;this.local=null;this.saved=null;this.metrics=null;this.history=[];this.canFinalize=false;this.notice="fixed";return true},{write:true});
     }
+    reconcileFixed(r){
+      const d=r.proposals.find(p=>p.plan_id==="D");
+      const match=!!(this.local&&d&&equal(this.local,{source:r.manual.source,assignments:d.assignments}));
+      this.conflict=r.status==="approved"&&!d&&!this.dirty?null:{remoteRun:r,remote:null,terminal:true,match};
+      this.run=r;this.error=null;this.notice="remote_fixed";
+    }
+    async poll(){
+      if(!this.editable||this.busy||!this.saved)return;
+      const ticket=this.pollTicket=(this.pollTicket||0)+1,epoch=this.epoch;
+      const current=()=>!this.closed&&this.epoch===epoch&&ticket>(this.lastApplied||0);
+      try{
+        const r=await this.api.read(this.run.run_id);
+        if(!current()||r.revision<this.run.revision)return;
+        if(r.my_role!=="head")throw C.fail("forbidden",403);
+        if(r.manual.status==="fixed"||r.status!=="open"){
+          this.lastApplied=ticket;this.reconcileFixed(r);this.emit();return;
+        }
+        const d=await this.api.draft(r);
+        if(!current())return;
+        this.lastApplied=ticket;
+        const prior=this.conflict?.remote??this.saved;
+        if(d.revision<prior.revision||d.draft_revision<prior.draft_revision)return;
+        if(d.revision===prior.revision&&d.draft_revision===prior.draft_revision){
+          if(this.conflict?.pollFailure){this.conflict=null;this.notice="";this.emit()}
+          return r;
+        }
+        if(!this.dirty&&(!this.conflict||this.conflict.pollFailure)&&d.draft_revision===this.saved.draft_revision&&equal(this.local,d)){
+          this.run=r;this.saved=copy(d);this.conflict=null;this.notice="";this.emit();return r;
+        }
+        this.run=r;
+        this.conflict={remoteRun:r,remote:d};this.notice="review";this.error=null;this.emit();
+      }catch(e){
+        if(!current())return;
+        if(e.status===401||e.status===403)throw e;
+        if(!this.conflict){this.conflict={remote:null,pollFailure:true};this.notice="recovery";this.emit()}
+      }
+    }
     async recover(){
       if(!this.conflict||this.busy)return false;
       return this.action(async()=>{const r=await this.api.read(this.run.run_id);if(this.closed)return false;
         if(r.manual.status==="fixed"||r.status!=="open"||r.my_role!=="head"){
           // Keep a private local copy for inspection only if the viewer is still head.
-          this.conflict={...this.conflict,remoteRun:r,remote:null,terminal:true};
+          this.reconcileFixed(r);
           if(r.my_role!=="head"){this.local=null;this.saved=null;this.metrics=null;this.history=[]}
           this.run=r;this.notice="remote_fixed";return true;
         }

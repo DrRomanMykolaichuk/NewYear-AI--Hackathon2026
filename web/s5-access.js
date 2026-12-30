@@ -7,7 +7,7 @@ function createAccess(){
   function permissions(role,run){
     const authenticated=roleOk(role)&&(!run||role===run.my_role);
     const head=authenticated&&role==="head";
-    return {authenticated,create:head&&!run,read:authenticated,manual:head&&!!run&&run.status==="open"&&run.manual.status==="pending",chat:head&&!!run&&run.plans_visible&&run.status==="open",recommend:false,approve:false,logout:authenticated};
+    return {authenticated,create:head&&!run,read:authenticated,manual:head&&!!run&&run.status==="open"&&run.manual.status==="pending",chat:head&&!!run&&run.plans_visible&&run.status==="open",recommend:authenticated&&!head&&run?.status==="open"&&run.plans_visible,approve:head&&run?.status==="open"&&run.plans_visible,logout:authenticated};
   }
   function accessMessage(status){return status===401?"login":status===403?"forbidden":status===503?"unavailable":"generic"}
   return {roleOk,loginUrl,permissions,accessMessage};
