@@ -19,7 +19,7 @@ No fetch, no private storage, no second composer, no negotiation logic. */
    const avatar=(id,cls)=>{const e=el("img",undefined,cls);e.src="/assets/avatars/"+id+".webp";e.alt="";e.width=38;e.height=38;return e};
    const status=p=>p.status==="agreed"?t("Погодив","Agreed"):p.status==="waiting"?t("Очікується згода","Awaiting consent"):t("Без активної угоди","No pending offer");
    d.body.classList.add("meeting-room");
-   const brand=d.querySelector(".brand");if(brand&&!brand.querySelector("img")){const img=el("img");img.src="/assets/emblem.webp";img.alt=t("Емблема кафедри","Department emblem");brand.querySelector("svg")?.replaceWith(img)}
+   const brand=d.querySelector(".brand");if(brand&&!brand.querySelector("img")){const img=el("img");img.src="/assets/emblem.webp?v=cc154e54";img.width=48;img.height=48;img.alt=t("Емблема кафедри інформаційно-аналітичних технологій","Department of Information and Analytical Technologies emblem");brand.querySelector("svg")?.replaceWith(img)}
    let team=d.getElementById("meeting-team");if(!team){team=el("section",undefined,"panel meeting-team");team.id="meeting-team";layout.prepend(team)}
    const selected=d.activeElement?.dataset?.meetingRecipient;
    team.replaceChildren(el("h2",t("Співробітники","Staff")),el("p",t("Адресат розмови","Conversation recipient")));
