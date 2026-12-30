@@ -13,6 +13,8 @@ from fastapi.responses import FileResponse, HTMLResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import TypeAdapter, ValidationError
 
+from .analysis import AnalysisContext, analyze
+from .decisions import check_choice, check_write
 from .creation import Conditions, actor_ref, creation_args, verify_operation
 from .coach import provider, suggest_question
 from .dialogue import Dialogue, Submission, respond
@@ -23,6 +25,7 @@ from .models import (
     MCP_RULES_VERSION,
     SCENARIO_WINDOWS,
     CatalogItem,
+    Choice,
     CreateRun,
     Draft,
     ManualInput,
@@ -33,7 +36,9 @@ from .models import (
     SaveDraft,
     Scenario,
     Versions,
+    WeightPreview,
 )
+from .poll import local_writer, phrase
 from .planner import EmptyPlan, make_plan
 
 if TYPE_CHECKING:
@@ -49,6 +54,7 @@ ERRORS = {
     },
     422: {
         "invalid_input",
+        "invalid_weights",
         "unknown_plan",
         "empty_plan",
         "unknown_id",
@@ -96,7 +102,9 @@ def create_app(*, role: Role | None = None, tools: StdioTools | None = None,
 
     @app.exception_handler(RequestValidationError)
     async def invalid_request(request, exc):
-        return JSONResponse({"detail": "invalid_input"}, status_code=422)
+        fields = {tuple(e["loc"][:2]) for e in exc.errors()}
+        code = "invalid_weights" if ("body", "weights") in fields else "invalid_input"
+        return JSONResponse({"detail": code}, status_code=422)
 
     @app.exception_handler(ToolError)
     async def tool_error(request, exc):
@@ -198,6 +206,8 @@ def create_app(*, role: Role | None = None, tools: StdioTools | None = None,
             raise HTTPException(422, "empty_plan") from None
         # Стандартний запит зберігає сумісність із MCP S2/S3.1.
         mode_args = {"mode": body.mode} if body.mode == "human_first" else {}
+        if body.weights is not None:
+            mode_args["weights"] = body.weights.model_dump()
         run = await read_model(
             Run,
             "create_run",
@@ -232,6 +242,45 @@ def create_app(*, role: Role | None = None, tools: StdioTools | None = None,
     async def get_run(request: Request, run_id: UUID) -> RunView:
         return view(request, await load_run(request, run_id))
 
+    async def choice(request: Request, run_id: UUID, body: Choice, *, approve: bool) -> RunView:
+        current = request.state.role
+        if (current == "head") != approve:
+            raise ToolError("forbidden")
+        run = await load_run(request, run_id)
+        check_choice(run, body, approve=approve)
+        tool = "commit_turn" if approve else "save_recommendation"
+        saved = await read_model(Run, tool, "run", run_id=str(run_id), caller=request,
+                                 actor_role=current, **body.model_dump())
+        check_snapshot(run_id, saved)
+        check_write(run, saved, body, current)
+        return view(request, saved)
+
+    @api.put("/runs/{run_id}/recommendation")
+    async def recommend(request: Request, run_id: UUID, body: Choice) -> RunView:
+        return await choice(request, run_id, body, approve=False)
+
+    @api.post("/runs/{run_id}/turns")
+    async def approve_plan(request: Request, run_id: UUID, body: Choice) -> RunView:
+        return await choice(request, run_id, body, approve=True)
+
+    async def analysis(request: Request, run_id: UUID, trial: WeightPreview | None = None):
+        run = await load_run(request, run_id)
+        require_plans_visible(run)
+        snapshot = await read_model(AnalysisContext, "get_analysis_context", "context",
+                                    run_id=str(run_id), actor_role=request.state.role, actor_ref=actor_ref(request))
+        result = analyze(run, snapshot, trial.weights if trial else None)
+        if access:
+            access.active(request, run_id)
+        return result
+
+    @api.get("/runs/{run_id}/analysis")
+    async def published_analysis(request: Request, run_id: UUID):
+        return await analysis(request, run_id)
+
+    @api.post("/runs/{run_id}/analysis/preview")
+    async def preview_analysis(request: Request, run_id: UUID, body: WeightPreview):
+        return await analysis(request, run_id, body)
+
     async def editable_run(request: Request, run_id: UUID) -> Run:
         if request.state.role != "head":
             raise HTTPException(403, "forbidden")
@@ -248,7 +297,10 @@ def create_app(*, role: Role | None = None, tools: StdioTools | None = None,
         draft = await read_model(
             Draft, "get_manual_draft", "draft", run_id=str(run.run_id), actor_role=request.state.role, caller=request
         )
-        return verify_draft(run, draft)
+        verify_draft(run, draft)
+        if access:
+            access.active(request, run.run_id)
+        return draft
 
     board = APIRouter(prefix="/runs/{run_id}/manual")
 
@@ -327,7 +379,10 @@ def create_app(*, role: Role | None = None, tools: StdioTools | None = None,
     async def read_chat(request: Request, run: Run) -> Dialogue:
         dialog = await read_model(Dialogue, "get_dialogue", "dialogue",
                                   run_id=str(run.run_id), actor_role=request.state.role, caller=request)
-        return dialog.verify(run)
+        dialog.verify(run)
+        if access:
+            access.active(request, run.run_id)
+        return dialog
 
     @api.get("/runs/{run_id}/chat", response_model_exclude_unset=True)
     async def get_chat(request: Request, response: Response, run: Run = Depends(chat_run)) -> Dialogue:
@@ -339,8 +394,19 @@ def create_app(*, role: Role | None = None, tools: StdioTools | None = None,
         dialog = await read_chat(request, run)
         if dialog.repeated(body):
             return dialog
+        if run.status != "open":
+            raise ToolError("finished")
         turn = respond(run, dialog, body)
-        response.headers["X-Chat-Provider"] = await suggest_question(turn, body)
+        if turn.poll:
+            response.headers["X-Chat-Provider"] = "rules"
+            if access is None and provider() == "ollama":
+                writer = local_writer(os.environ["AGENTS_OLLAMA_MODEL"])
+                results = await phrase(turn.poll, writer)
+                for reply in turn.replies:
+                    reply["text"], reply["source"] = results[reply["author"]]
+                response.headers["X-Chat-Provider"] = "poll"
+        else:
+            response.headers["X-Chat-Provider"] = await suggest_question(turn, body)
         # За час відповіді моделі версія могла змінитись. Остаточна звірка в MCP.
         saved = await read_model(Dialogue, "append_turn", "dialogue", caller=request, **turn.arguments(body))
         if saved.run_id != run.run_id or saved.revision <= run.revision or not saved.repeated(body):

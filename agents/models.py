@@ -32,10 +32,43 @@ class Input(Model):
     model_config = ConfigDict(extra="forbid")
 
 
+class Weights(Input):
+    ontime: int | float
+    coverage: int | float
+    reserve: int | float
+    balance: int | float
+
+    @field_validator("*", mode="before")
+    @classmethod
+    def finite_weight(cls, v):
+        from math import isfinite
+        if type(v) not in (int, float) or v < 0 or (type(v) is float and not isfinite(v)):
+            raise ValueError("invalid_weights")
+        return v
+
+    @model_validator(mode="after")
+    def positive(self):
+        if not any(self.model_dump().values()):
+            raise ValueError("invalid_weights")
+        return self
+
+
+class WeightPreview(Input):
+    weights: Weights
+
+
 class CreateRun(Input):
     scenario_id: Name
     mode: Mode = "standard"
     exercise_id: UUID | None = Field(default=None, strict=False)
+    weights: Weights | None = None
+
+    @field_validator("weights")
+    @classmethod
+    def explicit_profile(cls, value):
+        if value is None:
+            raise ValueError("invalid_weights")
+        return value
 
 
 class CatalogItem(Model):
@@ -168,16 +201,47 @@ class Draft(Model):
     metrics: Metrics
 
 
+PublishedId = Literal["A", "B", "C", "D"]
+
+
+class Choice(Input):
+    expected_revision: Number
+    plan_id: PublishedId
+    reason: str = Field(min_length=1, max_length=300)
+
+    @field_validator("reason", mode="before")
+    @classmethod
+    def trim(cls, value):
+        if not isinstance(value, str) or "\x00" in value:
+            raise ValueError("invalid_input")
+        return value.strip()
+
+
+class Recommendation(Model):
+    role: Literal["education", "research"]
+    plan_id: PublishedId
+    reason: Name = Field(max_length=300)
+    updated_at: Name
+
+
+class Decision(Model):
+    plan_id: PublishedId
+    reason: Name = Field(max_length=300)
+    approved_by: Literal["head"]
+    approved_at: Name
+    metrics: Metrics
+
+
 class Run(Model):
     run_id: UUID = Field(strict=False)
     revision: Number
-    status: Literal["open"]
+    status: Literal["open", "approved"]
     rules_version: Number
     scenario: Scenario
     proposals: list[Plan]
     negotiation: Negotiation
-    recommendations: list[dict] = Field(max_length=0)
-    result: None
+    recommendations: list[Recommendation] = Field(max_length=2)
+    result: Decision | None
     mode: Mode = "standard"
     plans_visible: bool = True
     manual: ManualState = Field(default_factory=lambda: ManualState(status="pending", source=None))
@@ -210,6 +274,18 @@ class Run(Model):
             ids.append("C")
         if [p.plan_id for p in self.proposals] != ids:
             raise ValueError("Unexpected public plans")
+        votes = self.recommendations
+        if len({v.role for v in votes}) != len(votes) or any(v.plan_id not in ids for v in votes):
+            raise ValueError("Unexpected recommendation")
+        if (self.status == "approved") != (self.result is not None):
+            raise ValueError("Inconsistent decision")
+        if self.revision < len(votes) + int(fixed) + int(self.result is not None):
+            raise ValueError("Inconsistent revision")
+        if self.result:
+            if self.result.plan_id not in ids or n.status in ("discussing", "awaiting_confirmation"):
+                raise ValueError("Unexpected approval")
+            if self.proposals[ids.index(self.result.plan_id)].metrics != self.result.metrics:
+                raise ValueError("Mismatched approved metrics")
         expected = "explain_only" if self.scenario.id == "week-01" else "ready"
         if not visible or self.revision == 0 or expected == "explain_only" or n.status in ("ready", "explain_only"):
             if n.status != expected or n.base_plan_id is not None or n.summary or n.accepted_count:

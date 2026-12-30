@@ -5,7 +5,7 @@ const path = "/api/v2/runs/" + runId;
 const input = id("message"), recipient = id("recipient"), thread = id("thread");
 let run, dialogue, pendingSend, busy = false, needsRead = true;
 const labels = {head:"Завідувач", coordinator:"Координатор", all:"Усі співробітники"};
-const closed = () => ["agreed", "no_agreement"].includes(dialogue?.negotiation.status);
+const closed = () => run?.status === "approved" || ["agreed", "no_agreement"].includes(dialogue?.negotiation.status);
 const errors = {
   forbidden:"Чат доступний лише завідувачу.", unauthenticated:"Потрібен вхід.",
   manual_required:"Спочатку зафіксуйте план D на дошці.", not_found:"Перевірте посилання на спробу.",
@@ -23,12 +23,14 @@ function node(tag, text, cls = "") {
 function updateRoom() {
   globalThis.MeetingRoomDesign?.mount(run, dialogue);
 }
-recipient.addEventListener("change", updateRoom);
+recipient.addEventListener("change", () => { controls(); updateRoom(); });
 function controls() {
   const wasDisabled = recipient.disabled;
   id("send").disabled = busy || needsRead || closed() || !input.value.trim();
   id("refresh").disabled = busy;
-  id("insert-example").hidden = !dialogue || !!dialogue.negotiation.base_plan_id;
+  const poll = !!dialogue?.negotiation.base_plan_id;
+  id("insert-example").hidden = !dialogue || (poll && recipient.value !== "all");
+  id("insert-example").textContent = poll ? "Вставити запит до всіх" : "Вставити приклад";
   id("insert-example").disabled = busy || needsRead || !!input.value.trim();
   input.disabled = recipient.disabled = busy || !dialogue || closed();
   id("compose").hidden = closed();
@@ -97,6 +99,7 @@ function context() {
   }
 }
 function exampleText() {
+  if (dialogue.negotiation.base_plan_id) return "Нехай кожен скаже, що заважає вкластися у строк і що він може взяти на себе.";
   if (run.scenario.id === "week-01") return "P4, чому відмовилися від R3?";
   if (run.scenario.id === "grant-01") return "Беремо за основу A. Чому грант не встигає?";
   return "Обираю B. Як прискорити N1 без затримки S1?";
@@ -139,7 +142,7 @@ async function request(url, body) {
   if (data.run_id !== runId) throw new Error("not_found");
   if (url !== path) {
     const mode = res.headers.get("X-Chat-Provider");
-    id("provider").textContent = "Діалог за правилами" +
+    id("provider").textContent = mode === "poll" ? "Джерела вказано біля відповідей" : "Діалог за правилами" +
       (mode === "groq" ? " · уточнення Groq" : mode === "ollama" ? " · уточнення Ollama" : "");
   }
   return data;

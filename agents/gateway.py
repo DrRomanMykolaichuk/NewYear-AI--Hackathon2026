@@ -94,6 +94,8 @@ class StdioTools:
                 async with asyncio.timeout(self.timeout):
                     session = await self._ready
                     params = self._parameters.get(name, set())
+                    if "weights" in arguments and "weights" not in params:
+                        raise ToolError()
                     if name == "get_creation" or "creation_id" in arguments:
                         # Старий MCP може проігнорувати зайві параметри. Не допустити
                         # створення без ключа, навіть якщо інструменти оновлено частково.
