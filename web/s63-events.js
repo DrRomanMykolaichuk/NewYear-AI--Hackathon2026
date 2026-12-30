@@ -319,7 +319,7 @@
     const s=state,e=s.event;
     root.hidden=false;
     root.replaceChildren();
-    node(root,'small','S6.3   /   '+t('АДАПТАЦІЯ','ADAPTATION'),'ev-tag');
+    node(root,'small','S7   /   '+t('АДАПТАЦІЯ','ADAPTATION'),'ev-tag');
     node(root,'h3',e?t(...codes[e.event_code]):t('Зміна умов','Change of conditions')).id='stage63-title';
     if(!e){
       controls(s);
