@@ -203,15 +203,15 @@ class Store:
             return "stale_draft"
         return None
 
-    def get_manual_draft(self, run_id, actor_role):
+    def get_manual_draft(self, run_id, actor_role, actor_ref=None):
         with self.pg.connect(DATABASE, "reader") as conn, conn.cursor(row_factory=dict_row) as cur:
-            state, error = self._manual_state(cur, run_id, actor_role)
+            state, error = self._manual_state(cur, run_id, actor_role, actor_ref=actor_ref)
             if error:
                 return {"ok": False, "error": error}
             return {"ok": True, "draft": self._draft(state)}
 
     def save_manual_draft(self, run_id, actor_role, expected_revision,
-                          expected_draft_revision, source, assignments):
+                          expected_draft_revision, source, assignments, actor_ref=None):
         if not allowed("manual", actor_role):
             return {"ok": False, "error": "forbidden"}
         if (type(expected_revision) is not int or expected_revision < 0
@@ -225,7 +225,7 @@ class Store:
                     or type(item["window"]) is not int or item["window"] < 0):
                 return {"ok": False, "error": "invalid_input"}
         with self.pg.connect(DATABASE) as conn, conn.cursor(row_factory=dict_row) as cur:
-            state, error = self._manual_state(cur, run_id, actor_role, lock=True)
+            state, error = self._manual_state(cur, run_id, actor_role, lock=True, actor_ref=actor_ref)
             if not error:
                 error = self._check_versions(state, expected_revision, expected_draft_revision)
             if not error:
@@ -245,10 +245,10 @@ class Store:
 
 
     def finalize_manual_plan(self, run_id, actor_role, expected_revision,
-                             expected_draft_revision, candidate):
+                             expected_draft_revision, candidate, actor_ref=None):
         """Publish D and reveal A/B in the same transaction."""
         with self.pg.connect(DATABASE) as conn, conn.cursor(row_factory=dict_row) as cur:
-            state, error = self._manual_state(cur, run_id, actor_role, lock=True)
+            state, error = self._manual_state(cur, run_id, actor_role, lock=True, actor_ref=actor_ref)
             if not error:
                 error = self._check_versions(state, expected_revision, expected_draft_revision)
             if not error:
@@ -313,21 +313,21 @@ class Store:
             "pending": state["pending"],
         }
 
-    def get_dialogue(self, run_id, actor_role):
+    def get_dialogue(self, run_id, actor_role, actor_ref=None):
         """Read a consistent private dialogue snapshot without changing revision."""
         with self.pg.connect(DATABASE, "reader") as conn, conn.cursor(row_factory=dict_row) as cur:
             cur.execute("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ")
-            state, error = self._dialogue_access(cur, run_id, actor_role)
+            state, error = self._dialogue_access(cur, run_id, actor_role, actor_ref=actor_ref)
             if error:
                 return {"ok": False, "error": error}
             return {"ok": True, "dialogue": self._dialogue_view(cur, state)}
 
 
     def append_turn(self, run_id, expected_revision, actor_role, turn_id,
-                    input, replies, dialogue_state, candidate):
+                    input, replies, dialogue_state, candidate, actor_ref=None):
         """Persist a validated turn and publish C only on verified closure."""
         with self.pg.connect(DATABASE) as conn, conn.cursor(row_factory=dict_row) as cur:
-            state, error = self._dialogue_access(cur, run_id, actor_role, lock=True)
+            state, error = self._dialogue_access(cur, run_id, actor_role, lock=True, actor_ref=actor_ref)
             if error:
                 return {"ok": False, "error": error}
             rid = state["run_id"]
@@ -402,7 +402,7 @@ class Store:
             return {"ok": True, "dialogue": self._dialogue_view(cur,state)}
 
 
-    def save_recommendation(self, run_id, expected_revision, plan_id, reason, actor_role):
+    def save_recommendation(self, run_id, expected_revision, plan_id, reason, actor_role, actor_ref=None):
         """Replace only the trusted caller's own recommendation and retain history."""
         if not allowed("recommendation", actor_role):
             return {"ok": False, "error": "forbidden"}
@@ -413,7 +413,7 @@ class Store:
         with self.pg.connect(DATABASE) as conn, conn.cursor(row_factory=dict_row) as cur:
             state = cur.execute("SELECT revision,status,mode FROM runs WHERE run_id=%s FOR UPDATE",
                                 (rid,)).fetchone()
-            if state is None or not exercise_access(cur, rid, None):
+            if state is None or not exercise_access(cur, rid, actor_ref):
                 return {"ok": False, "error": "not_found"}
             fixed = cur.execute("SELECT fixed FROM manual_drafts WHERE run_id=%s", (rid,)).fetchone()["fixed"]
             if state["mode"] == "human_first" and not fixed:
@@ -444,7 +444,7 @@ class Store:
             return {"ok": True, "run": self._run(cur,rid)}
 
 
-    def commit_turn(self, run_id, expected_revision, plan_id, reason, actor_role):
+    def commit_turn(self, run_id, expected_revision, plan_id, reason, actor_role, actor_ref=None):
         """Approve one published plan, with independent validation and atomic audit."""
         if not allowed("decision", actor_role):
             return {"ok": False, "error": "forbidden"}
@@ -454,7 +454,7 @@ class Store:
             return {"ok": False, "error": "not_found"}
         with self.pg.connect(DATABASE) as conn, conn.cursor(row_factory=dict_row) as cur:
             state = cur.execute("SELECT revision,status,mode,scenario_snapshot FROM runs WHERE run_id=%s FOR UPDATE", (rid,)).fetchone()
-            if state is None or not exercise_access(cur, rid, None):
+            if state is None or not exercise_access(cur, rid, actor_ref):
                 return {"ok": False, "error": "not_found"}
             fixed = cur.execute("SELECT fixed FROM manual_drafts WHERE run_id=%s", (rid,)).fetchone()["fixed"]
             if state["mode"] == "human_first" and not fixed:
