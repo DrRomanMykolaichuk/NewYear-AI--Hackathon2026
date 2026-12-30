@@ -8,7 +8,7 @@ from psycopg.types.json import Jsonb
 
 from .cluster import DATABASE
 from .permissions import allowed
-from .exercises import exercise_access
+from .exercises import exercise_access, lock_assignment, bind_assignment, record_exposure
 from .validators import InvalidPlan, manual_metrics, validate_manual_source, validate_manual_candidate, calculate_metrics, _same_metric
 
 ROOT = Path(__file__).resolve().parent
@@ -70,11 +70,18 @@ class Store:
             cur.execute("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ")
             return self._scenario(cur, sid)
 
-    def create_run(self, sid, rules_version, proposals, actor_role, validate, mode="standard", creation_id=None, actor_ref=None):
+    def create_run(self, sid, rules_version, proposals, actor_role, validate, mode="standard", creation_id=None, actor_ref=None, exercise_id=None):
         if not allowed("create_run", actor_role):
             return {"ok":False,"error":"forbidden"}
         if mode not in ("standard", "human_first"):
             return {"ok":False,"error":"invalid_input"}
+        if exercise_id is not None:
+            try:
+                exercise_id = UUID(str(exercise_id))
+            except (ValueError, TypeError):
+                return {"ok": False, "error": "invalid_input"}
+            if creation_id is None:
+                return {"ok": False, "error": "invalid_input"}
         with self.pg.connect(DATABASE) as conn, conn.cursor(row_factory=dict_row) as cur:
             # READ COMMITTED is required for a fresh snapshot after waiting on the key lock.
             if creation_id is not None:
@@ -85,6 +92,8 @@ class Store:
                 if not isinstance(actor_ref, str) or not actor_ref.strip():
                     return {"ok": False, "error": "invalid_input"}
                 parameters = {"operation": "create", "scenario_id": sid, "mode": mode}
+                if exercise_id is not None:
+                    parameters["exercise_id"] = str(exercise_id)
                 cur.execute("SELECT pg_advisory_xact_lock(hashtextextended(%s, 0))",
                             (json.dumps([actor_ref, str(key)]),))
                 previous = cur.execute(
@@ -98,7 +107,24 @@ class Store:
                     return {"ok": True, "run": self._run(cur,previous["run_id"])}
             else:
                 cur.execute("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ")
-            scenario = self._scenario(cur, sid)
+            if exercise_id is None:
+                scenario = self._scenario(cur, sid)
+            else:
+                assignment = cur.execute(
+                    "SELECT variant_id,variant_version FROM exercise_assignments WHERE exercise_id=%s AND actor_ref=%s",
+                    (exercise_id,actor_ref)).fetchone()
+                if assignment is None:
+                    return {"ok": False, "error": "not_found"}
+                _, error = lock_assignment(cur, exercise_id, actor_ref, assignment["variant_id"],
+                                           assignment["variant_version"], mode)
+                if error:
+                    return {"ok": False, "error": error}
+                variant = cur.execute(
+                    "SELECT scenario_snapshot FROM exercise_variants WHERE variant_id=%s AND variant_version=%s",
+                    (assignment["variant_id"],assignment["variant_version"])).fetchone()
+                scenario = variant["scenario_snapshot"] if variant else None
+                if scenario is not None and scenario["id"] != sid:
+                    return {"ok": False, "error": "not_found"}
             if scenario is None:
                 return {"ok":False,"error":"not_found"}
             error = validate(scenario, rules_version, proposals)
@@ -111,6 +137,11 @@ class Store:
                 cur.execute("INSERT INTO plans VALUES (%s,%s,%s)", (rid,plan["plan_id"],Jsonb(plan)))
             cur.execute("INSERT INTO dialogue (run_id,negotiation) VALUES (%s,%s)", (rid,Jsonb(negotiation)))
             cur.execute("INSERT INTO manual_drafts (run_id) VALUES (%s)", (rid,))
+            if exercise_id is not None:
+                bind_assignment(cur, exercise_id, actor_ref, rid)
+                record_exposure(cur, exercise_id, actor_ref, "conditions")
+                if mode == "standard":
+                    record_exposure(cur, exercise_id, actor_ref, "plans_visible")
             if creation_id is not None:
                 cur.execute("INSERT INTO run_creations (actor_ref,creation_id,parameters,run_id) VALUES (%s,%s,%s,%s)",
                             (actor_ref,key,Jsonb(parameters),rid))
@@ -267,6 +298,10 @@ class Store:
             cur.execute("INSERT INTO plans (run_id, plan_id, payload) VALUES (%s, %s, %s)",
                         (rid, "D", Jsonb(plan)))
             cur.execute("UPDATE manual_drafts SET fixed=true WHERE run_id=%s", (rid,))
+            assignment = cur.execute("SELECT exercise_id FROM exercise_assignments WHERE run_id=%s", (rid,)).fetchone()
+            if assignment is not None:
+                record_exposure(cur, assignment["exercise_id"], actor_ref, "manual_fixed")
+                record_exposure(cur, assignment["exercise_id"], actor_ref, "plans_visible")
             cur.execute("UPDATE runs SET revision=revision+1 WHERE run_id=%s", (rid,))
             return {"ok": True, "run": self._run(cur, rid)}
 
@@ -507,3 +542,23 @@ class Store:
             if row is None or not exercise_access(cur, row["run_id"], actor_ref):
                 return {"ok": False, "error": "not_found"}
             return {"ok": True, "run": self._run(cur,row["run_id"])}
+
+
+    def get_exercise_conditions(self, exercise_id, actor_ref, actor_role):
+        if not allowed("create_run", actor_role):
+            return {"ok": False, "error": "forbidden"}
+        if not isinstance(actor_ref, str) or not actor_ref.strip():
+            return {"ok": False, "error": "invalid_input"}
+        try:
+            eid = UUID(str(exercise_id))
+        except (ValueError, TypeError):
+            return {"ok": False, "error": "invalid_input"}
+        with self.pg.connect(DATABASE) as conn, conn.cursor(row_factory=dict_row) as cur:
+            row = cur.execute("""SELECT a.mode,v.scenario_snapshot FROM exercise_assignments a
+                JOIN exercise_variants v USING (variant_id,variant_version)
+                WHERE a.exercise_id=%s AND a.actor_ref=%s FOR UPDATE OF a""",
+                (eid,actor_ref)).fetchone()
+            if row is None:
+                return {"ok": False, "error": "not_found"}
+            record_exposure(cur,eid,actor_ref,"conditions")
+            return {"ok": True, "scenario": row["scenario_snapshot"], "mode": row["mode"]}
