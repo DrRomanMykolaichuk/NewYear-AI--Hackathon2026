@@ -1,4 +1,4 @@
-"""S6.2 MCP entry point: python -m mcp_db.server."""
+"""S6.3 MCP entry point: python -m mcp_db.server."""
 import logging
 import sys
 from typing import Any
@@ -98,6 +98,22 @@ def build_server(store: Store) -> FastMCP:
     def get_analysis_context(run_id: str, actor_ref: str, actor_role: str) -> dict[str, Any]:
         """Read the permitted published scoring snapshot for the coordinator."""
         return store.get_analysis_context(run_id, actor_ref, actor_role)
+
+    @mcp.tool()
+    def preview_event(run_id: str, expected_revision: int, event_code: str,
+                      actor_ref: str, actor_role: str) -> dict[str, Any]:
+        return store.preview_event(run_id, expected_revision, event_code, actor_ref, actor_role)
+
+    @mcp.tool()
+    def create_event_run(run_id: str, expected_revision: int, event_code: str,
+                         actor_ref: str, actor_role: str, creation_id: str,
+                         event_version: str, proposals: list[dict[str, Any]]) -> dict[str, Any]:
+        return store.create_event_run(run_id, expected_revision, event_code, actor_ref,
+                                      actor_role, creation_id, event_version, proposals, validate_initial_plans)
+
+    @mcp.tool()
+    def get_event(run_id: str, actor_ref: str, actor_role: str) -> dict[str, Any]:
+        return store.get_event(run_id, actor_ref, actor_role)
 
     return mcp
 

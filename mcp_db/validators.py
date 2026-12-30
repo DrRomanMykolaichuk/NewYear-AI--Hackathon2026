@@ -47,8 +47,9 @@ def calculate_metrics(scenario, assignments, *, allow_empty=False):
     ratios = []
     for pid,p in staff.items():
         limit = sum(p["capacity"].values())
-        ratios.append(Fraction(sum(hours[pid].values()), limit) if limit else Fraction(0))
-    spread = float((max(ratios)-min(ratios))*100)
+        if limit:
+            ratios.append(Fraction(sum(hours[pid].values()), limit))
+    spread = float((max(ratios)-min(ratios))*100) if ratios else 0.0
     prefixes = {"grant-01": ("E", "G"), "course-01": ("N", "S")}.get(scenario["id"], ())
     groups = {}
     for prefix in prefixes:
@@ -97,16 +98,8 @@ def validate_initial_plans(scenario, rules_version, proposals):
             actual = calculate_metrics(scenario, plan["assignments"])
         except InvalidPlan as exc:
             return str(exc)
-        supplied = plan["metrics"]
-        if not isinstance(supplied, dict) or supplied.keys() != actual.keys():
+        if not _same_metric(actual, plan["metrics"]):
             return "metrics_mismatch"
-        for key, value in actual.items():
-            other = supplied[key]
-            if key == "spread_pp":
-                if type(other) not in (int,float) or not math.isclose(other,value,rel_tol=0,abs_tol=1e-8):
-                    return "metrics_mismatch"
-            elif other != value:
-                return "metrics_mismatch"
     return None
 
 
