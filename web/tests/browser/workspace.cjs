@@ -21,6 +21,7 @@ const {makeServer} = require('../s32-manual.test.cjs');
         const req=route.request(), url=new URL(req.url());
         assert.equal(url.origin,'https://board.test');
         if(url.pathname.startsWith('/api/')){
+          if(url.pathname.endsWith('/event'))return route.fulfill({status:404,json:{detail:'Not Found'}});
           const res=await server.fetch(url.pathname,{method:req.method(),body:req.postData()??undefined});
           return route.fulfill({status:res.status,json:await res.json()});
         }

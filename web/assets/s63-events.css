@@ -1,0 +1,28 @@
+/* The graphite palette stays within Decision Lab. */
+#stage63{margin:16px 0;padding:clamp(14px,2vw,23px);border:1px solid #c5d8df;border-radius:14px;background:linear-gradient(110deg,#f3fbfb,#fff 56%);color:#21384e;box-shadow:0 3px 12px #19395909;overflow-wrap:anywhere}
+#stage63[hidden]{display:none}
+#stage63 .ev-tag{color:#13665c;letter-spacing:.12em;font-weight:800}
+#stage63 h3{font-size:21px;line-height:1.3;margin:6px 0}
+#stage63 h4{font-size:16px;margin:12px 0 8px}
+#stage63 p,#stage63 label{display:block;margin:8px 0;line-height:1.5}
+#stage63 button,#stage63 a,#stage63 summary{cursor:pointer;font:650 14px/1.4 system-ui;border-radius:9px;display:inline-flex;align-items:center;padding:10px 13px;min-height:44px;background:#fff;border:1px solid #b5c9d4;color:#184b69;text-decoration:none}
+#stage63 button:disabled{cursor:default;opacity:.6}
+#stage63 :focus-visible{outline:3px solid #b06000;outline-offset:2px}
+#stage63 button[aria-pressed=true],#stage63 a,#stage63 .ev-primary{background:#12665e;border-color:#12665e;color:white}
+#stage63 button[aria-pressed=true]::before{content:"✓";margin-right:7px}
+#stage63 summary{margin-top:10px}
+#stage63 summary:before{content:"＋";margin-right:7px}
+#stage63 details[open] summary:before{content:"−"}
+#stage63 .ev-choices,#stage63 .ev-deltas{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0}
+#stage63 .ev-deltas>*{padding:7px 10px;background:#e4f2f3;border-radius:7px;color:#164e56;font-size:13px}
+#stage63 .ev-states{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+#stage63 .ev-states>div{display:grid;gap:5px;padding:14px;background:#edf3fa;border-radius:10px}
+#stage63 .ev-states>div:last-child{background:#dbf4ea;color:#175343}
+#stage63 .ev-states>div.ev-invalid,#stage63 .ev-error{background:#ffede6;color:#882f22}
+#stage63 .ev-states strong{font-size:19px;font-variant-numeric:tabular-nums}
+#stage63 article{border-top:1px solid #cedeeb;margin-top:14px}
+@media(max-width:680px){
+ #stage63 .ev-states{grid-template-columns:1fr}
+ #stage63 .ev-states>div{padding:10px}
+ #stage63 .ev-choices button{width:100%}
+}

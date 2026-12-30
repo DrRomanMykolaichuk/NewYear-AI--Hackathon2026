@@ -34,7 +34,7 @@ function createCore(){
   }
   function checkMetrics(s,m,a){
     const groupIds=groupsFor(s.id),idsSet=new Set(s.tasks.map(t=>t.id));
-    valid(m&&integer(m.spent)&&m.spent<=s.budget&&m.hours&&m.completed&&["teaching","research","mentoring"].every(k=>integer(m.completed[k]))&&integer(m.priority_total)&&integer(m.priority_assigned)&&integer(m.priority_ontime)&&m.priority_ontime<=m.priority_assigned&&m.priority_assigned<=m.priority_total&&integer(m.qualified_count)&&integer(m.overloaded_count)&&Number.isFinite(m.spread_pp)&&m.spread_pp>=0&&m.spread_pp<=100);
+    valid(m&&integer(m.spent)&&m.spent<=s.budget&&m.hours&&m.completed&&["teaching","research","mentoring"].every(k=>integer(m.completed[k]))&&m.priority_total===s.tasks.filter(t=>t.priority).length&&integer(m.priority_assigned)&&integer(m.priority_ontime)&&m.priority_ontime<=m.priority_assigned&&m.priority_assigned<=m.priority_total&&integer(m.qualified_count)&&integer(m.overloaded_count)&&Number.isFinite(m.spread_pp)&&m.spread_pp>=0&&m.spread_pp<=100);
     valid(s.staff.every(p=>m.hours[p.id]&&s.windows.every(w=>integer(m.hours[p.id][w])))&&Array.isArray(m.late)&&Array.isArray(m.deferred)&&[...m.late,...m.deferred].every(id=>idsSet.has(id))&&m.groups&&same(Object.keys(m.groups).sort(),[...groupIds].sort())&&groupIds.every(k=>integer(m.groups[k]?.total)&&m.groups[k].total===3&&integer(m.groups[k].ontime)&&m.groups[k].ontime<=3));
     valid(s.id==="grant-01"?typeof m.grant_ready==="boolean"&&m.grant_ready===(m.groups.G.ontime===3):m.grant_ready===null);
     if(a)valid(m.qualified_count<=a.length&&m.late.every(id=>a.some(x=>x.task_id===id))&&m.deferred.every(id=>!a.some(x=>x.task_id===id)));

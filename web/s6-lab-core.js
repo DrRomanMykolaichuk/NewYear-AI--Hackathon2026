@@ -28,7 +28,7 @@ const DecisionLabCore=(()=>{
   const close=(x,y)=>Number.isFinite(x)&&Math.abs(x-y)<1e-6;
   check(items.length&&a&&a.run_id===r.run_id&&a.revision===r.revision&&
     a.formula_version==="score-v1"&&validWeights(a.weights)&&Array.isArray(a.plans)&&
-    a.plans.length===items.length&&a.event===null&&
+    a.plans.length===items.length&&(a.event===null||globalThis.EventBoard?.validLink(a.event,r.run_id))&&
     (!(requested||r.status!=="approved")||a.summary===null),"invalid_analysis");
   if(requested)check(keys.every(k=>requested[k]===a.weights[k]),"invalid_analysis");
   const excluded=new Map();
