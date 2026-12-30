@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 448 252" width="448" height="252" fill="none" stroke-linecap="round" stroke-linejoin="round">
+  <!-- Coordinates follow the pins and traces of platform-cover.webp. -->
+  <defs>
+    <path id="chip" d="M234 133L280 82Q283 79 289 80L373 95Q381 97 378 103L346 146Q343 151 335 150L239 135Z M243 137L335 154"/>
+    <path id="traces" d="M232 133L189 126L181 115L153 110 M225 140L180 134L157 147L113 136 M238 157L230 161L209 165L186 178L143 188L91 176 M249 161L242 167L217 171L194 191L144 201 M265 164L252 179L245 181L213 232L166 242 M281 167L258 194L271 207L248 250 M305 170L290 194L301 205L283 252 M323 173L312 193Q309 198 316 199L347 205 M359 157L379 163L399 181 M369 146L391 150L407 164L446 170 M380 128L448 138 M387 116L430 122L448 106"/>
+    <filter id="glow" x="-20%" y="-20%" width="140%" height="140%" color-interpolation-filters="sRGB">
+      <feGaussianBlur stdDeviation="3"/>
+    </filter>
+  </defs>
+  <g filter="url(#glow)" stroke="#00ceff">
+    <use xlink:href="#chip" stroke-width="12"/>
+    <use xlink:href="#traces" stroke-width="6"/>
+  </g>
+  <use xlink:href="#traces" stroke="#78ffff" stroke-width="1.7"/>
+  <use xlink:href="#traces" stroke="white" stroke-width=".65"/>
+  <use xlink:href="#chip" stroke="#36faff" stroke-width="4"/>
+  <use xlink:href="#chip" stroke="white" stroke-width="1.8"/>
+</svg>
