@@ -60,6 +60,7 @@
     const extra={"P4: 2 год резерву; потрібно 4. На відмові бюджет не списано.":"P4: 2 h remaining; 4 h required. No budget deducted on refusal.","P5 приймає R3: 4 год, 3 із 5 доступних од. Залишок бюджету 2.":"P5 accepts R3: 4 h, 3 of 5 available units. Budget remaining: 2."};return tr[n.text]??extra[n.text]??`${t("source")}: ${n.text}`;
   }
   function renderStatic(){
+    if(!run||err||busy)DecisionGuide.reset();
     labLink.textContent=lang==="en"?"Decision Lab":"Лабораторія рішень";
     document.querySelector(".brand .eyebrow").textContent="Academic Strategy Board · S6.2";
     document.documentElement.lang=lang;document.title=t("brand")+" — S6.2";
@@ -159,6 +160,7 @@
     text("run-info",`${t("run")}: ${run.run_id} · ${t("revision")}: ${run.revision} · ${t("status")}: ${t(statusKey(run.status))}`);
     text("presence",`${t("presence")}: ${((run.active_roles??[]).map(roleName).join(", ")||t("none"))}`);
     B.mount($("manual-board"),{run,session,lang,ui,refresh:render});
+    DecisionGuide.mount(run,lang,selected);
     $("published-board").hidden=!run.plans_visible;
     $("chat-link").hidden=!A.permissions(role,run).chat;
     if(!$("chat-link").hidden)$("chat-link").href="/chat?run="+encodeURIComponent(run.run_id);else $("chat-link").removeAttribute("href");
@@ -254,6 +256,7 @@
     for(const id of ["analytics-source","summary","balance","negotiation-status","negotiation-summary","rec-education","rec-research","final"])text(id,"");
   }
   function clearRun(){
+    DecisionGuide.reset();
     globalThis.EventBoard?.reset();
     globalThis.BoardPolish?.reset();$("chat-link").hidden=true;$("chat-link").removeAttribute("href");session?.dispose();session=null;run=null;ui={task:null,staff:null,window:null,mobileStaff:null,base:"A",drag:null};selected="A";
     $("manual-board").replaceChildren();clearPublished();$("published-board").hidden=true;$("dashboard").hidden=true;
