@@ -19,7 +19,7 @@ DECISION = re.compile(
 )
 BASE = re.compile(r"^(?:беремо|беру|обираю|обираємо|вибираю|починаємо з|працюймо з)"
                   r"\s+(?:за основу |основу |основою )?(?:план[уом]* )?([abав])(?=[.!,: ]|$)")
-MOVE = re.compile(r"\b(?:переда\w*|переді\w*|передай\w*|доручи\w*|віддай\w*|замін\w*|признач\w*)\b")
+MOVE = re.compile(r"\b(?:переда\w*|переді\w*|передай\w*|доручи\w*|віддай\w*|замін\w*|признач(?:те|ити|аю|аємо)?)\b")
 ASK = re.compile(r"альтернатив|варіант|запропону|як (?:можна )?(?:прискорити|встигнути|покращити)"
                  r"|що (?:можна )?зробити|обмін|звільни|перенес|заміна|поліпш|як вирішити")
 FACT = re.compile(r"чому|поясн|навіщо|годин|навантаж|залиш|бюджет|строк|встиг|запізн|вільн"
@@ -54,6 +54,10 @@ def parse(text: str) -> Intent:
     # Згадки номера, цитати, заперечення і складені фрази ніколи не є згодою.
     if re.search(r"[«“„\"]", line):
         return Intent("clarify")
+    # A request to explain the workload after an exchange addresses the team.
+    # A named assignment or a single recipient still stays a directed question.
+    if not task_ids(line) and re.search(r"навантаження (?:після|до) (?:обміну|угоди)", line):
+        return Intent("poll")
     if POLL.search(line) or re.search(r"ваш[аі] (?:позиці|думк)|що (?:вам )?заважає", line):
         return Intent("poll")
     if re.search(r"погодж|приймаю|відхиля|підтвердж|заверш|схвал|скасовую|відмовляюся", line):
