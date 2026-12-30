@@ -69,13 +69,32 @@ class Store:
             cur.execute("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ")
             return self._scenario(cur, sid)
 
-    def create_run(self, sid, rules_version, proposals, actor_role, validate, mode="standard"):
+    def create_run(self, sid, rules_version, proposals, actor_role, validate, mode="standard", creation_id=None, actor_ref=None):
         if not allowed("create_run", actor_role):
             return {"ok":False,"error":"forbidden"}
         if mode not in ("standard", "human_first"):
             return {"ok":False,"error":"invalid_input"}
         with self.pg.connect(DATABASE) as conn, conn.cursor(row_factory=dict_row) as cur:
-            cur.execute("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ")
+            # READ COMMITTED is required for a fresh snapshot after waiting on the key lock.
+            if creation_id is not None:
+                try:
+                    key = UUID(str(creation_id))
+                except (ValueError, TypeError):
+                    return {"ok": False, "error": "invalid_input"}
+                if not isinstance(actor_ref, str) or not actor_ref.strip():
+                    return {"ok": False, "error": "invalid_input"}
+                parameters = {"operation": "create", "scenario_id": sid, "mode": mode}
+                cur.execute("SELECT pg_advisory_xact_lock(hashtextextended(%s, 0))",
+                            (json.dumps([actor_ref, str(key)]),))
+                previous = cur.execute(
+                    "SELECT parameters,run_id FROM run_creations WHERE actor_ref=%s AND creation_id=%s",
+                    (actor_ref,key)).fetchone()
+                if previous is not None:
+                    if previous["parameters"] != parameters:
+                        return {"ok": False, "error": "creation_conflict"}
+                    return {"ok": True, "run": self._run(cur,previous["run_id"])}
+            else:
+                cur.execute("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ")
             scenario = self._scenario(cur, sid)
             if scenario is None:
                 return {"ok":False,"error":"not_found"}
@@ -89,6 +108,9 @@ class Store:
                 cur.execute("INSERT INTO plans VALUES (%s,%s,%s)", (rid,plan["plan_id"],Jsonb(plan)))
             cur.execute("INSERT INTO dialogue (run_id,negotiation) VALUES (%s,%s)", (rid,Jsonb(negotiation)))
             cur.execute("INSERT INTO manual_drafts (run_id) VALUES (%s)", (rid,))
+            if creation_id is not None:
+                cur.execute("INSERT INTO run_creations (actor_ref,creation_id,parameters,run_id) VALUES (%s,%s,%s,%s)",
+                            (actor_ref,key,Jsonb(parameters),rid))
             return {"ok":True,"run":self._run(cur,rid)}
 
     @staticmethod
@@ -447,3 +469,22 @@ class Store:
                         (rid,revision,plan_id,reason.strip(),actor_role,Jsonb(metrics)))
             cur.execute("UPDATE runs SET revision=%s,status='approved' WHERE run_id=%s", (revision,rid))
             return {"ok": True, "run": self._run(cur,rid)}
+
+
+    def get_creation(self, creation_id, actor_ref, actor_role):
+        """Recover a creation only within the trusted author's key namespace."""
+        if not allowed("create_run", actor_role):
+            return {"ok": False, "error": "forbidden"}
+        if not isinstance(actor_ref, str) or not actor_ref.strip():
+            return {"ok": False, "error": "invalid_input"}
+        try:
+            key = UUID(str(creation_id))
+        except (ValueError, TypeError):
+            return {"ok": False, "error": "invalid_input"}
+        with self.pg.connect(DATABASE, "reader") as conn, conn.cursor(row_factory=dict_row) as cur:
+            cur.execute("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ")
+            row = cur.execute("SELECT run_id FROM run_creations WHERE actor_ref=%s AND creation_id=%s",
+                              (actor_ref,key)).fetchone()
+            if row is None:
+                return {"ok": False, "error": "not_found"}
+            return {"ok": True, "run": self._run(cur,row["run_id"])}
