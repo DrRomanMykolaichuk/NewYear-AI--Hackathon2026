@@ -152,3 +152,37 @@ CREATE TABLE IF NOT EXISTS decisions (
 );
 -- Application transactions must enforce authenticated coordinator role,
 -- visibility, open status and expected revision before any write.
+
+-- S6.1: durable creation keys scoped to the authenticated actor.
+CREATE TABLE IF NOT EXISTS run_creations (
+    actor_ref text NOT NULL CHECK (length(btrim(actor_ref)) > 0),
+    creation_id uuid NOT NULL,
+    parameters jsonb NOT NULL CHECK (jsonb_typeof(parameters) = 'object'),
+    run_id uuid NOT NULL UNIQUE REFERENCES runs(run_id),
+    created_at timestamptz NOT NULL DEFAULT now(),
+    PRIMARY KEY (actor_ref, creation_id)
+);
+
+-- Legacy messages retain NULL (source not recorded).
+ALTER TABLE messages ADD COLUMN IF NOT EXISTS source text
+    CHECK (source IN ('rules','local_model','fallback'));
+
+-- Private exercise assignments and exposure journal.
+CREATE TABLE IF NOT EXISTS exercise_assignments (
+    exercise_id uuid PRIMARY KEY,
+    actor_ref text NOT NULL CHECK (length(btrim(actor_ref)) > 0),
+    variant_id text NOT NULL,
+    variant_version text NOT NULL,
+    mode text NOT NULL CHECK (mode IN ('standard','human_first')),
+    presentation_order integer NOT NULL CHECK (presentation_order > 0),
+    prior_exposure text NOT NULL DEFAULT 'unknown'
+        CHECK (prior_exposure IN ('none','known','unknown')),
+    run_id uuid UNIQUE REFERENCES runs(run_id),
+    UNIQUE (actor_ref, variant_id, variant_version)
+);
+CREATE TABLE IF NOT EXISTS exercise_exposures (
+    exercise_id uuid NOT NULL REFERENCES exercise_assignments(exercise_id),
+    stage text NOT NULL CHECK (stage IN ('conditions','plans_visible','manual_fixed')),
+    recorded_at timestamptz NOT NULL DEFAULT now(),
+    PRIMARY KEY (exercise_id, stage)
+);
