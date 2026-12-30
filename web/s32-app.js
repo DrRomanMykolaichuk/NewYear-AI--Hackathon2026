@@ -58,9 +58,13 @@
     $("platform-cover").classList.toggle("compact",!!run);
     $("new-run").hidden=!run||!access.authenticated||role!=="head";
     $("new-run").href=location.pathname;
-    $("refresh-run").hidden=!run||run.my_role==="head"&&run.manual.status==="pending"&&!!session?.dirty;
-    $("refresh-run").disabled=busy;
+    $("refresh-run").hidden=!run;
+    $("refresh-run").disabled=busy||!!session?.busy;
     $("nav").querySelectorAll("[data-needs-run]").forEach(a=>a.hidden=!run||!!err||busy||(!run.plans_visible&&a.dataset.needsRun!=="manual"));
+  }
+  const storageKey="department.s61.pending";
+  function pendingCreation(){
+    try{return JSON.parse(sessionStorage.getItem(storageKey))}catch{return null}
   }
   function renderGate(){
     $("gate").hidden=!busy&&!err&&!!run&&!signedOut&&!logoutUnknown;
@@ -74,9 +78,29 @@
     else if(err){
       const key=err.status===401?"login":err.status===403?"forbidden":err.status===404?"notFound":err.status===503||err.code==="network"?"unavailable":err.code==="invalid_response"?"invalid":"generic";
       msg.textContent=t("error")+(err.status?" · HTTP "+err.status:"")+": "+t(key)+(uncertain?" "+t("checkCreate"):"");
+      if(err.code==="exercise_locked")msg.textContent=lang==="en"?"Exercise locked. Check the assigned mode, scenario and existing attempt.":"Вправу заблоковано. Перевірте призначений режим, сценарій та наявну спробу.";
+      if(err.status===422)msg.textContent=lang==="en"?"Check the request and exercise UUID.":"Перевірте параметри запиту та UUID вправи.";
     }else if(role!=="head")msg.textContent=t("askHead");
     else msg.textContent=t("choose");
     $("gate-body").append(msg);
+    const op=pendingCreation();
+    if(op&&!busy&&!run&&role==="head"&&!signedOut&&!logoutUnknown){
+      const en=lang==="en";
+      msg.textContent=[op.id,op.mode,err?.status?"HTTP "+err.status:"",
+        en?"Check the previous attempt before starting again.":"Перевірте попередню спробу перед повторним створенням."].filter(Boolean).join(" · ");
+      function button(label,fn){
+        const btn=document.createElement("button");
+        btn.type="button";btn.textContent=label;btn.onclick=fn;$("gate-body").append(btn);
+      }
+      button(en?"Recover attempt":"Відновити спробу",()=>create(op.id,op.mode,op,true));
+      if(err?.status===404)button(en?"Retry same request":"Повторити той самий запит",()=>create(op.id,op.mode,op));
+      button(en?"Forget request":"Забути запит",()=>{
+        if(confirm(en?"The previous attempt may already exist. Continue?":"Попередня спроба вже може існувати. Забути ключ відновлення?")){
+          sessionStorage.removeItem(storageKey);uncertain=false;err=null;render();
+        }
+      });
+      return;
+    }
     if(err&&!busy&&!uncertain&&!signedOut&&!logoutUnknown&&err.status!==401){const b=document.createElement("button");b.type="button";b.className="primary";b.textContent=t("retry");b.onclick=load;$("gate-body").append(b)}
     if(!busy&&!err&&!signedOut&&!logoutUnknown&&A.permissions(role,run).create){
       const select=document.createElement("select");select.id="scenario-select";select.setAttribute("aria-label",t("scenario"));
@@ -89,7 +113,11 @@
       const b=document.createElement("button");b.className="primary";b.id="start-run";b.type="button";b.textContent=t("startRun");b.disabled=!allowed.length;b.onclick=()=>create(chosenScenario,chosenMode);
       const modeBox=document.createElement("fieldset");modeBox.className="run-modes";modeBox.innerHTML=`<legend>${esc(t("manualMode"))}</legend>${["standard","human_first"].map(m=>`<label class="mode-option"><input type="radio" name="run-mode" value="${m}" ${m===chosenMode?"checked":""}><span><strong>${esc(t(m))}</strong><small>${esc(t(m==="standard"?"standardDesc":"humanDesc"))}</small></span></label>`).join("")}`;
       modeBox.querySelectorAll("input").forEach(el=>el.onchange=()=>{if(el.checked)chosenMode=el.value});
-      $("gate-body").append(list,select,modeBox,b);
+      const exercise=document.createElement("input");
+      exercise.id="exercise-id";exercise.placeholder=lang==="en"?"Exercise UUID (optional)":"UUID призначеної вправи (за наявності)";
+      exercise.setAttribute("aria-label",exercise.placeholder);
+      exercise.value=exerciseId;exercise.oninput=()=>{exerciseId=exercise.value.trim()};
+      $("gate-body").append(list,select,modeBox,exercise,b);
     }
   }
   function renderBoard(){
@@ -205,7 +233,7 @@
   }
   async function logout(){
     if(loggingOut||busy||session?.busy||(!A.permissions(role,run).logout&&!logoutUnknown))return;
-    if((session?.dirty||session?.conflict)&&!window.confirm(t("confirmLogout")))return;
+    if(leavingDraft()&&!window.confirm(t("confirmLogout")))return;
     const seq=++generation;loggingOut=true;clearRun();role=null;catalog=[];signedOut=false;logoutUnknown=false;err=null;busy=true;render();
     try{await api.logout();signedOut=true}
     catch(e){if(e.status===401)signedOut=true;else{logoutUnknown=true;err=e}}
@@ -214,40 +242,79 @@
   function installRun(r){
     session?.dispose();session=null;run=r;role=r?.my_role??role;selected=r?.result?.plan_id??(r?.proposals.some(p=>p.plan_id==="C")?"C":r?.proposals[0]?.plan_id)??"A";
     if(r?.my_role==="head"&&r.status==="open"&&r.manual.status==="pending"){
-      const current=new M.Session(r,api,x=>{if(session!==x)return;run=x.run;if(x.notice==="fixed")selected="D";render()});
+      const current=new M.Session(r,api,x=>{if(session!==x)return;run=x.run;if(x.notice==="fixed")selected="D";
+        const focus=document.activeElement?.id;
+        render();
+        if(focus&&$(focus)&&document.activeElement===document.body)$(focus).focus({preventScroll:true})});
       session=current;return current;
     }
     return null;
   }
   async function load(){
-    if(busy||loggingOut||signedOut||logoutUnknown||session?.dirty||session?.busy||session?.conflict)return;
+    if(busy||loggingOut||signedOut||logoutUnknown||leavingDraft())return;
     const seq=++generation;clearRun();role=null;catalog=[];busy=true;err=null;render();
     let pending=null;
     try{const x=await api.initial(new URLSearchParams(location.search).get("run"));if(seq!==generation)return;role=x.run?.my_role??x.role;catalog=x.scenarios??[];pending=installRun(x.run??null)}
     catch(e){if(seq!==generation)return;err=e;clearRun();role=null;catalog=[]}finally{if(seq===generation){busy=false;render()}}
     if(pending&&session===pending)await pending.load();
   }
-  async function create(id,mode){
-    if(busy||run||role!=="head"||!C.ids.includes(id)||!catalog.some(s=>s.id===id)||uncertain)return;
+  let exerciseId="";
+  async function create(id,mode,op=null,readOnly=false){
+    if(busy||run||role!=="head"||!C.ids.includes(id)||!catalog.some(s=>s.id===id)||(uncertain&&!op))return;
+    if(!op){
+      if(pendingCreation()){render();return}
+      try{
+        op={id,mode,key:crypto.randomUUID(),exercise:exerciseId};
+        sessionStorage.setItem(storageKey,JSON.stringify(op));
+      }catch{window.alert(lang==="en"?"Enable tab storage and use HTTPS.":"Дозвольте зберігання даних вкладки та відкрийте сайт через HTTPS.");return}
+    }
     const seq=++generation;busy=true;err=null;render();
     let pending=null;
-    try{const r=await api.create(id,mode);if(seq!==generation)return;if(r.my_role!==role){denyAccess(C.fail("forbidden",403));return}const u=new URL(location.href);u.searchParams.set("run",r.run_id);u.searchParams.delete("mode");u.searchParams.delete("scenario");history.replaceState(null,"",u);pending=installRun(r)}
-    catch(e){if(seq!==generation)return;err=e;uncertain=!e.status||e.status>=500;clearRun()}finally{if(seq===generation){busy=false;render()}}
+    try{const r=readOnly?await api.recoverCreation(op):await api.create(id,mode,op.key,op.exercise);if(seq!==generation)return;if(r.my_role!==role){denyAccess(C.fail("forbidden",403));return}const u=new URL(location.href);u.searchParams.set("run",r.run_id);u.searchParams.delete("mode");u.searchParams.delete("scenario");history.replaceState(null,"",u);sessionStorage.removeItem(storageKey);uncertain=false;pending=installRun(r)}
+    catch(e){if(seq!==generation)return;err=e;uncertain=readOnly||!e.status||e.status>=500||(e.status===409&&e.code!=="exercise_locked");
+      if(!uncertain)sessionStorage.removeItem(storageKey);
+      clearRun()}finally{if(seq===generation){busy=false;render()}}
     if(pending&&session===pending)await pending.load();
   }
   document.querySelectorAll("[data-lang]").forEach(b=>b.onclick=()=>{lang=b.dataset.lang;try{localStorage.setItem("department-language",lang)}catch{}render()});
   $("year").onchange=e=>{year=Number(e.target.value);renderCalendar()};
   $("month").onchange=e=>{month=Number(e.target.value);renderCalendar()};
-  $("refresh-run").onclick=load;
+  $("refresh-run").onclick=()=>{
+    if(session?.editable&&(session.dirty||session.conflict))return session.conflict?session.recover():syncBoard();
+    if(session?.conflict?.terminal)return syncBoard();
+    return load();
+  };
   $("logout-button").onclick=logout;
-  $("chat-link").onclick=e=>{if(session?.dirty||session?.busy||session?.conflict){e.preventDefault();$("manual-board").scrollIntoView({block:"start"});$("d-status")?.focus();window.alert(lang==="en"?"Save or reconcile the private draft before leaving the board.":"Збережіть або звірте приватну чернетку перед переходом до переговорів.")}};
-  globalThis.addEventListener("beforeunload",e=>{if(session?.dirty||session?.busy||session?.conflict){e.preventDefault();e.returnValue=""}});
-  globalThis.addEventListener("popstate",()=>{const id=new URLSearchParams(location.search).get("run");if((run?.run_id??null)!==id){if(session?.dirty||session?.busy||session?.conflict){location.reload();return}load()}});
+  function leavingDraft(){
+    return session?.busy||(!session?.conflict?.match&&(session?.dirty||session?.conflict));
+  }
+  $("chat-link").onclick=e=>{if(leavingDraft()){e.preventDefault();$("manual-board").scrollIntoView({block:"start"});$("d-status")?.focus();window.alert(lang==="en"?"Save or reconcile the private draft before leaving the board.":"Збережіть або звірте приватну чернетку перед переходом до переговорів.")}};
+  globalThis.addEventListener("beforeunload",e=>{if(leavingDraft()){e.preventDefault();e.returnValue=""}});
+  globalThis.addEventListener("popstate",()=>{const id=new URLSearchParams(location.search).get("run");if((run?.run_id??null)!==id){if(leavingDraft()){location.reload();return}load()}});
   globalThis.addEventListener("pagehide",()=>{$("dashboard").hidden=true;$("task-detail").hidden=true});
   globalThis.addEventListener("pageshow",e=>{if(e.persisted){++generation;clearRun();role=null;catalog=[];busy=false;loggingOut=false;signedOut=false;logoutUnknown=false;err=null;load()}});
   globalThis.addEventListener("focus",()=>{if(document.visibilityState==="visible"&&!busy&&!loggingOut&&!signedOut&&!logoutUnknown&&A.permissions(role,run).authenticated){
     const prior=generation,priorRole=role;
     api.me().then(current=>{if(prior===generation&&current!==priorRole)denyAccess(C.fail("forbidden",403))}).catch(()=>{});
   }});
+  let pollSerial=0;
+  async function syncBoard(){
+    if(document.hidden||!run||busy||loggingOut||signedOut||logoutUnknown)return;
+    const seq=generation,serial=++pollSerial;
+    try{
+      if(session?.editable){await session.poll();return}
+      const r=await api.read(run.run_id);
+      if(seq!==generation||serial!==pollSerial||!run)return;
+      if(r.my_role!==role){denyAccess(C.fail("forbidden",403));return}
+      if(r.revision>run.revision){
+        if(session?.conflict?.terminal){session.run=r;run=r}
+        else installRun(r);
+        render();
+      }
+    }catch(e){if(seq===generation&&(e.status===401||e.status===403))denyAccess(e)}
+  }
+  setInterval(syncBoard,2000);
+  document.addEventListener("visibilitychange",syncBoard);
+  globalThis.addEventListener("focus",syncBoard);
   render();load();
 })();

@@ -1,0 +1,22 @@
+const assert=require('node:assert/strict'),C=require('../s32-core.js'),M=require('../s32-manual.js');
+const F=require('../s3-fixtures.js'),{makeServer}=require('./s32-manual.test.cjs');
+(async()=>{
+  const server=makeServer(C,F),api=C.api(server.fetch);
+  const r=await api.create('course-01','human_first');
+  const x=new M.Session(r,api);
+  await x.load();await x.move('N1','P1',1);await x.move('N3','P5',1);await x.save();
+  const y=new M.Session(r,api);await y.load();
+  let resolve;
+  y.api={...api,read:()=>new Promise(res=>{resolve=res})};
+  const old=y.poll();y.api=api;
+  x.api={...api,finalize:async(...args)=>{await api.finalize(...args);throw C.fail('network')}};
+  assert.equal(await x.finalize(),false);
+  const remote=server.runs[r.run_id].run;
+  remote.proposals.find(p=>p.plan_id==='D').assignments.reverse();
+  await x.recover();assert.equal(x.conflict.match,true);
+  await y.poll();resolve(r);await old;
+  assert.equal(y.run.revision,1);assert.equal(y.conflict.match,true);
+  y.local.source='A';y.reconcileFixed(remote);assert.equal(y.conflict.match,false);
+  assert.equal(y.canCommit,false);
+  console.log('PASS lost finalize, order, source, delayed response');
+})().catch(e=>{console.error(e);process.exitCode=1});
