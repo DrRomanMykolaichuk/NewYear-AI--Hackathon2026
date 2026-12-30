@@ -1,4 +1,4 @@
-"""S5 MCP entry point: python -m mcp_db.server."""
+"""S6.1 MCP entry point: python -m mcp_db.server."""
 import logging
 import sys
 from typing import Any
@@ -27,62 +27,72 @@ def build_server(store: Store) -> FastMCP:
         return {"ok": True, "scenario": scenario} if scenario is not None else {"ok": False, "error": "not_found"}
 
     @mcp.tool()
-    def create_run(scenario_id: str, rules_version: str, proposals: list[dict[str, Any]], actor_role: str, mode: str = "standard") -> dict[str, Any]:
+    def create_run(scenario_id: str, rules_version: str, proposals: list[dict[str, Any]], actor_role: str, mode: str = "standard", creation_id: str | None = None, actor_ref: str | None = None, exercise_id: str | None = None) -> dict[str, Any]:
         """Validate initial A/B proposals and persist an independent run."""
-        return store.create_run(scenario_id, rules_version, proposals, actor_role, validate_initial_plans, mode=mode)
+        return store.create_run(scenario_id, rules_version, proposals, actor_role, validate_initial_plans, mode=mode, creation_id=creation_id, actor_ref=actor_ref, exercise_id=exercise_id)
 
     @mcp.tool()
-    def get_run(run_id: str) -> dict[str, Any]:
+    def get_exercise_conditions(exercise_id: str, actor_ref: str, actor_role: str) -> dict[str, Any]:
+        """Read assigned private conditions for a trusted authenticated actor."""
+        return store.get_exercise_conditions(exercise_id, actor_ref, actor_role)
+
+    @mcp.tool()
+    def get_creation(creation_id: str, actor_ref: str, actor_role: str) -> dict[str, Any]:
+        """Recover the current run for a trusted authenticated actor's creation key."""
+        return store.get_creation(creation_id, actor_ref, actor_role)
+
+    @mcp.tool()
+    def get_run(run_id: str, actor_ref: str | None = None) -> dict[str, Any]:
         """Read a saved run without changing its revision."""
-        run = store.get_run(run_id)
+        run = store.get_run(run_id, actor_ref=actor_ref)
         return {"ok": True, "run": run} if run is not None else {"ok": False, "error": "not_found"}
 
     @mcp.tool()
-    def get_manual_draft(run_id: str, actor_role: str) -> dict[str, Any]:
+    def get_manual_draft(run_id: str, actor_role: str, actor_ref: str | None = None) -> dict[str, Any]:
         """Read the private draft for the trusted coordinator's head role."""
-        return store.get_manual_draft(run_id, actor_role)
+        return store.get_manual_draft(run_id, actor_role, actor_ref=actor_ref)
 
     @mcp.tool()
     def save_manual_draft(run_id: str, actor_role: str, expected_revision: int,
                           expected_draft_revision: int, source: str,
-                          assignments: list[dict[str, Any]]) -> dict[str, Any]:
+                          assignments: list[dict[str, Any]], actor_ref: str | None = None) -> dict[str, Any]:
         """Validate and save the complete private draft."""
         return store.save_manual_draft(run_id, actor_role, expected_revision,
-                                       expected_draft_revision, source, assignments)
+                                       expected_draft_revision, source, assignments, actor_ref=actor_ref)
 
     @mcp.tool()
     def finalize_manual_plan(run_id: str, actor_role: str, expected_revision: int,
                              expected_draft_revision: int,
-                             candidate: dict[str, Any]) -> dict[str, Any]:
+                             candidate: dict[str, Any], actor_ref: str | None = None) -> dict[str, Any]:
         """Atomically publish the saved D and reveal the agent plans."""
         return store.finalize_manual_plan(run_id, actor_role, expected_revision,
-                                          expected_draft_revision, candidate)
+                                          expected_draft_revision, candidate, actor_ref=actor_ref)
 
     @mcp.tool()
-    def get_dialogue(run_id: str, actor_role: str) -> dict[str, Any]:
+    def get_dialogue(run_id: str, actor_role: str, actor_ref: str | None = None) -> dict[str, Any]:
         """Read private negotiation history for the trusted coordinator's head role."""
-        return store.get_dialogue(run_id, actor_role)
+        return store.get_dialogue(run_id, actor_role, actor_ref=actor_ref)
 
     @mcp.tool()
     def append_turn(run_id: str, expected_revision: int, actor_role: str,
                     turn_id: str, input: dict[str, Any],
                     replies: list[dict[str, Any]], dialogue_state: dict[str, Any],
-                    candidate: dict[str, Any] | None) -> dict[str, Any]:
+                    candidate: dict[str, Any] | None, actor_ref: str | None = None) -> dict[str, Any]:
         """Persist a structured dialogue turn and optionally publish C atomically."""
         return store.append_turn(run_id, expected_revision, actor_role, turn_id,
-                                 input, replies, dialogue_state, candidate)
+                                 input, replies, dialogue_state, candidate, actor_ref=actor_ref)
 
     @mcp.tool()
     def save_recommendation(run_id: str, expected_revision: int, plan_id: str,
-                            reason: str, actor_role: str) -> dict[str, Any]:
+                            reason: str, actor_role: str, actor_ref: str | None = None) -> dict[str, Any]:
         """Save only the trusted coordinator's caller-role recommendation."""
-        return store.save_recommendation(run_id, expected_revision, plan_id, reason, actor_role)
+        return store.save_recommendation(run_id, expected_revision, plan_id, reason, actor_role, actor_ref=actor_ref)
 
     @mcp.tool()
     def commit_turn(run_id: str, expected_revision: int, plan_id: str,
-                    reason: str, actor_role: str) -> dict[str, Any]:
+                    reason: str, actor_role: str, actor_ref: str | None = None) -> dict[str, Any]:
         """Approve one published plan for the trusted coordinator's head role."""
-        return store.commit_turn(run_id, expected_revision, plan_id, reason, actor_role)
+        return store.commit_turn(run_id, expected_revision, plan_id, reason, actor_role, actor_ref=actor_ref)
 
     return mcp
 

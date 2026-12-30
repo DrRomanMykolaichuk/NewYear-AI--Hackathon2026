@@ -8,6 +8,7 @@ from psycopg.types.json import Jsonb
 
 from .cluster import DATABASE
 from .permissions import allowed
+from .exercises import exercise_access, lock_assignment, bind_assignment, record_exposure
 from .validators import InvalidPlan, manual_metrics, validate_manual_source, validate_manual_candidate, calculate_metrics, _same_metric
 
 ROOT = Path(__file__).resolve().parent
@@ -69,14 +70,61 @@ class Store:
             cur.execute("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ")
             return self._scenario(cur, sid)
 
-    def create_run(self, sid, rules_version, proposals, actor_role, validate, mode="standard"):
+    def create_run(self, sid, rules_version, proposals, actor_role, validate, mode="standard", creation_id=None, actor_ref=None, exercise_id=None):
         if not allowed("create_run", actor_role):
             return {"ok":False,"error":"forbidden"}
         if mode not in ("standard", "human_first"):
             return {"ok":False,"error":"invalid_input"}
+        if exercise_id is not None:
+            try:
+                exercise_id = UUID(str(exercise_id))
+            except (ValueError, TypeError):
+                return {"ok": False, "error": "invalid_input"}
+            if creation_id is None:
+                return {"ok": False, "error": "invalid_input"}
         with self.pg.connect(DATABASE) as conn, conn.cursor(row_factory=dict_row) as cur:
-            cur.execute("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ")
-            scenario = self._scenario(cur, sid)
+            # READ COMMITTED is required for a fresh snapshot after waiting on the key lock.
+            if creation_id is not None:
+                try:
+                    key = UUID(str(creation_id))
+                except (ValueError, TypeError):
+                    return {"ok": False, "error": "invalid_input"}
+                if not isinstance(actor_ref, str) or not actor_ref.strip():
+                    return {"ok": False, "error": "invalid_input"}
+                parameters = {"operation": "create", "scenario_id": sid, "mode": mode}
+                if exercise_id is not None:
+                    parameters["exercise_id"] = str(exercise_id)
+                cur.execute("SELECT pg_advisory_xact_lock(hashtextextended(%s, 0))",
+                            (json.dumps([actor_ref, str(key)]),))
+                previous = cur.execute(
+                    "SELECT parameters,run_id FROM run_creations WHERE actor_ref=%s AND creation_id=%s",
+                    (actor_ref,key)).fetchone()
+                if previous is not None:
+                    if previous["parameters"] != parameters:
+                        return {"ok": False, "error": "creation_conflict"}
+                    if not exercise_access(cur, previous["run_id"], actor_ref):
+                        return {"ok": False, "error": "not_found"}
+                    return {"ok": True, "run": self._run(cur,previous["run_id"])}
+            else:
+                cur.execute("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ")
+            if exercise_id is None:
+                scenario = self._scenario(cur, sid)
+            else:
+                assignment = cur.execute(
+                    "SELECT variant_id,variant_version FROM exercise_assignments WHERE exercise_id=%s AND actor_ref=%s",
+                    (exercise_id,actor_ref)).fetchone()
+                if assignment is None:
+                    return {"ok": False, "error": "not_found"}
+                _, error = lock_assignment(cur, exercise_id, actor_ref, assignment["variant_id"],
+                                           assignment["variant_version"], mode)
+                if error:
+                    return {"ok": False, "error": error}
+                variant = cur.execute(
+                    "SELECT scenario_snapshot FROM exercise_variants WHERE variant_id=%s AND variant_version=%s",
+                    (assignment["variant_id"],assignment["variant_version"])).fetchone()
+                scenario = variant["scenario_snapshot"] if variant else None
+                if scenario is not None and scenario["id"] != sid:
+                    return {"ok": False, "error": "not_found"}
             if scenario is None:
                 return {"ok":False,"error":"not_found"}
             error = validate(scenario, rules_version, proposals)
@@ -89,6 +137,14 @@ class Store:
                 cur.execute("INSERT INTO plans VALUES (%s,%s,%s)", (rid,plan["plan_id"],Jsonb(plan)))
             cur.execute("INSERT INTO dialogue (run_id,negotiation) VALUES (%s,%s)", (rid,Jsonb(negotiation)))
             cur.execute("INSERT INTO manual_drafts (run_id) VALUES (%s)", (rid,))
+            if exercise_id is not None:
+                bind_assignment(cur, exercise_id, actor_ref, rid)
+                record_exposure(cur, exercise_id, actor_ref, "conditions")
+                if mode == "standard":
+                    record_exposure(cur, exercise_id, actor_ref, "plans_visible")
+            if creation_id is not None:
+                cur.execute("INSERT INTO run_creations (actor_ref,creation_id,parameters,run_id) VALUES (%s,%s,%s,%s)",
+                            (actor_ref,key,Jsonb(parameters),rid))
             return {"ok":True,"run":self._run(cur,rid)}
 
     @staticmethod
@@ -121,18 +177,20 @@ class Store:
                 row["result"] = result
         return row
 
-    def get_run(self, run_id):
+    def get_run(self, run_id, actor_ref=None):
         try:
             rid = UUID(str(run_id))
         except (ValueError, TypeError):
             return None
         with self.pg.connect(DATABASE, "reader") as conn, conn.cursor(row_factory=dict_row) as cur:
             cur.execute("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ")
+            if not exercise_access(cur, rid, actor_ref):
+                return None
             return self._run(cur,rid)
 
 
     @staticmethod
-    def _manual_state(cur, run_id, actor_role, lock=False):
+    def _manual_state(cur, run_id, actor_role, lock=False, actor_ref=None):
         if not allowed("manual", actor_role):
             return None, "forbidden"
         try:
@@ -147,7 +205,7 @@ class Store:
         if lock:
             query += " FOR UPDATE OF r, d"
         state = cur.execute(query, (rid,)).fetchone()
-        if state is None:
+        if state is None or not exercise_access(cur, rid, actor_ref):
             return None, "not_found"
         if state["status"] != "open":
             return None, "finished"
@@ -176,17 +234,29 @@ class Store:
             return "stale_draft"
         return None
 
-    def get_manual_draft(self, run_id, actor_role):
+    def get_manual_draft(self, run_id, actor_role, actor_ref=None):
         with self.pg.connect(DATABASE, "reader") as conn, conn.cursor(row_factory=dict_row) as cur:
-            state, error = self._manual_state(cur, run_id, actor_role)
+            state, error = self._manual_state(cur, run_id, actor_role, actor_ref=actor_ref)
             if error:
                 return {"ok": False, "error": error}
             return {"ok": True, "draft": self._draft(state)}
 
     def save_manual_draft(self, run_id, actor_role, expected_revision,
-                          expected_draft_revision, source, assignments):
+                          expected_draft_revision, source, assignments, actor_ref=None):
+        if not allowed("manual", actor_role):
+            return {"ok": False, "error": "forbidden"}
+        if (type(expected_revision) is not int or expected_revision < 0
+                or type(expected_draft_revision) is not int or expected_draft_revision < 0
+                or source not in ("blank", "A", "B")
+                or not isinstance(assignments, list)):
+            return {"ok": False, "error": "invalid_input"}
+        for item in assignments:
+            if (not isinstance(item, dict) or set(item) != {"task_id", "staff_id", "window"}
+                    or not isinstance(item["task_id"], str) or not isinstance(item["staff_id"], str)
+                    or type(item["window"]) is not int or item["window"] < 0):
+                return {"ok": False, "error": "invalid_input"}
         with self.pg.connect(DATABASE) as conn, conn.cursor(row_factory=dict_row) as cur:
-            state, error = self._manual_state(cur, run_id, actor_role, lock=True)
+            state, error = self._manual_state(cur, run_id, actor_role, lock=True, actor_ref=actor_ref)
             if not error:
                 error = self._check_versions(state, expected_revision, expected_draft_revision)
             if not error:
@@ -206,10 +276,10 @@ class Store:
 
 
     def finalize_manual_plan(self, run_id, actor_role, expected_revision,
-                             expected_draft_revision, candidate):
+                             expected_draft_revision, candidate, actor_ref=None):
         """Publish D and reveal A/B in the same transaction."""
         with self.pg.connect(DATABASE) as conn, conn.cursor(row_factory=dict_row) as cur:
-            state, error = self._manual_state(cur, run_id, actor_role, lock=True)
+            state, error = self._manual_state(cur, run_id, actor_role, lock=True, actor_ref=actor_ref)
             if not error:
                 error = self._check_versions(state, expected_revision, expected_draft_revision)
             if not error:
@@ -228,12 +298,16 @@ class Store:
             cur.execute("INSERT INTO plans (run_id, plan_id, payload) VALUES (%s, %s, %s)",
                         (rid, "D", Jsonb(plan)))
             cur.execute("UPDATE manual_drafts SET fixed=true WHERE run_id=%s", (rid,))
+            assignment = cur.execute("SELECT exercise_id FROM exercise_assignments WHERE run_id=%s", (rid,)).fetchone()
+            if assignment is not None:
+                record_exposure(cur, assignment["exercise_id"], actor_ref, "manual_fixed")
+                record_exposure(cur, assignment["exercise_id"], actor_ref, "plans_visible")
             cur.execute("UPDATE runs SET revision=revision+1 WHERE run_id=%s", (rid,))
             return {"ok": True, "run": self._run(cur, rid)}
 
 
     @staticmethod
-    def _dialogue_access(cur, run_id, actor_role, lock=False):
+    def _dialogue_access(cur, run_id, actor_role, lock=False, actor_ref=None):
         if not allowed("dialogue", actor_role):
             return None, "forbidden"
         try:
@@ -249,7 +323,7 @@ class Store:
         if lock:
             query += " FOR UPDATE OF r, d"
         state = cur.execute(query, (rid,)).fetchone()
-        if state is None:
+        if state is None or not exercise_access(cur, rid, actor_ref):
             return None, "not_found"
         if state["mode"] == "human_first" and not state["fixed"]:
             return None, "manual_required"
@@ -259,7 +333,7 @@ class Store:
     def _dialogue_view(cur, state):
         messages = cur.execute(
             """SELECT seq, turn_id, author, recipient, text, created_at,
-                      kind, offer_id FROM messages WHERE run_id=%s ORDER BY seq""",
+                      kind, offer_id, source FROM messages WHERE run_id=%s ORDER BY seq""",
             (state["run_id"],),
         ).fetchall()
         from datetime import timezone
@@ -274,21 +348,21 @@ class Store:
             "pending": state["pending"],
         }
 
-    def get_dialogue(self, run_id, actor_role):
+    def get_dialogue(self, run_id, actor_role, actor_ref=None):
         """Read a consistent private dialogue snapshot without changing revision."""
         with self.pg.connect(DATABASE, "reader") as conn, conn.cursor(row_factory=dict_row) as cur:
             cur.execute("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ")
-            state, error = self._dialogue_access(cur, run_id, actor_role)
+            state, error = self._dialogue_access(cur, run_id, actor_role, actor_ref=actor_ref)
             if error:
                 return {"ok": False, "error": error}
             return {"ok": True, "dialogue": self._dialogue_view(cur, state)}
 
 
     def append_turn(self, run_id, expected_revision, actor_role, turn_id,
-                    input, replies, dialogue_state, candidate):
+                    input, replies, dialogue_state, candidate, actor_ref=None):
         """Persist a validated turn and publish C only on verified closure."""
         with self.pg.connect(DATABASE) as conn, conn.cursor(row_factory=dict_row) as cur:
-            state, error = self._dialogue_access(cur, run_id, actor_role, lock=True)
+            state, error = self._dialogue_access(cur, run_id, actor_role, lock=True, actor_ref=actor_ref)
             if error:
                 return {"ok": False, "error": error}
             rid = state["run_id"]
@@ -319,7 +393,7 @@ class Store:
             events = [{"author": "head", "recipient": input["recipient"],
                        "text": input["text"], "kind": "question", "offer_id": None}]
             for reply in replies:
-                if not isinstance(reply, dict) or set(reply) != {"author","recipient","text","kind","offer_id"}:
+                if not isinstance(reply, dict) or set(reply) not in ({"author","recipient","text","kind","offer_id"}, {"author","recipient","text","kind","offer_id","source"}):
                     return {"ok": False, "error": "invalid_input"}
                 if reply["author"] not in ("P1","P2","P3","P4","P5","coordinator"):
                     return {"ok": False, "error": "invalid_input"}
@@ -328,6 +402,8 @@ class Store:
                 if reply["kind"] not in ("answer","clarify","reject","proposal","counter","accept","agreement","close") or (reply["offer_id"] is not None and not isinstance(reply["offer_id"], str)):
                     return {"ok": False, "error": "invalid_agreement"}
                 if not isinstance(reply["text"], str) or not reply["text"].strip():
+                    return {"ok": False, "error": "invalid_input"}
+                if "source" in reply and reply["source"] not in ("rules","local_model","fallback"):
                     return {"ok": False, "error": "invalid_input"}
                 events.append(reply)
             from .negotiation import validate_transition
@@ -352,16 +428,16 @@ class Store:
                         (rid,turn_id,revision,Jsonb(input),Jsonb(dialogue_state),Jsonb(candidate) if candidate is not None else None))
             for offset, event in enumerate(events, 1):
                 cur.execute("""INSERT INTO messages
-                    (run_id,seq,turn_id,author,recipient,text,created_at,kind,offer_id)
-                    VALUES (%s,%s,%s,%s,%s,%s,now(),%s,%s)""",
+                    (run_id,seq,turn_id,author,recipient,text,created_at,kind,offer_id,source)
+                    VALUES (%s,%s,%s,%s,%s,%s,now(),%s,%s,%s)""",
                     (rid,seq+offset,turn_id,event["author"],event["recipient"],
-                     event["text"],event["kind"],event["offer_id"]))
+                     event["text"],event["kind"],event["offer_id"],event.get("source")))
             cur.execute("UPDATE runs SET revision=%s WHERE run_id=%s", (revision,rid))
             state["revision"] = revision
             return {"ok": True, "dialogue": self._dialogue_view(cur,state)}
 
 
-    def save_recommendation(self, run_id, expected_revision, plan_id, reason, actor_role):
+    def save_recommendation(self, run_id, expected_revision, plan_id, reason, actor_role, actor_ref=None):
         """Replace only the trusted caller's own recommendation and retain history."""
         if not allowed("recommendation", actor_role):
             return {"ok": False, "error": "forbidden"}
@@ -372,7 +448,7 @@ class Store:
         with self.pg.connect(DATABASE) as conn, conn.cursor(row_factory=dict_row) as cur:
             state = cur.execute("SELECT revision,status,mode FROM runs WHERE run_id=%s FOR UPDATE",
                                 (rid,)).fetchone()
-            if state is None:
+            if state is None or not exercise_access(cur, rid, actor_ref):
                 return {"ok": False, "error": "not_found"}
             fixed = cur.execute("SELECT fixed FROM manual_drafts WHERE run_id=%s", (rid,)).fetchone()["fixed"]
             if state["mode"] == "human_first" and not fixed:
@@ -403,7 +479,7 @@ class Store:
             return {"ok": True, "run": self._run(cur,rid)}
 
 
-    def commit_turn(self, run_id, expected_revision, plan_id, reason, actor_role):
+    def commit_turn(self, run_id, expected_revision, plan_id, reason, actor_role, actor_ref=None):
         """Approve one published plan, with independent validation and atomic audit."""
         if not allowed("decision", actor_role):
             return {"ok": False, "error": "forbidden"}
@@ -413,7 +489,7 @@ class Store:
             return {"ok": False, "error": "not_found"}
         with self.pg.connect(DATABASE) as conn, conn.cursor(row_factory=dict_row) as cur:
             state = cur.execute("SELECT revision,status,mode,scenario_snapshot FROM runs WHERE run_id=%s FOR UPDATE", (rid,)).fetchone()
-            if state is None:
+            if state is None or not exercise_access(cur, rid, actor_ref):
                 return {"ok": False, "error": "not_found"}
             fixed = cur.execute("SELECT fixed FROM manual_drafts WHERE run_id=%s", (rid,)).fetchone()["fixed"]
             if state["mode"] == "human_first" and not fixed:
@@ -447,3 +523,42 @@ class Store:
                         (rid,revision,plan_id,reason.strip(),actor_role,Jsonb(metrics)))
             cur.execute("UPDATE runs SET revision=%s,status='approved' WHERE run_id=%s", (revision,rid))
             return {"ok": True, "run": self._run(cur,rid)}
+
+
+    def get_creation(self, creation_id, actor_ref, actor_role):
+        """Recover a creation only within the trusted author's key namespace."""
+        if not allowed("create_run", actor_role):
+            return {"ok": False, "error": "forbidden"}
+        if not isinstance(actor_ref, str) or not actor_ref.strip():
+            return {"ok": False, "error": "invalid_input"}
+        try:
+            key = UUID(str(creation_id))
+        except (ValueError, TypeError):
+            return {"ok": False, "error": "invalid_input"}
+        with self.pg.connect(DATABASE, "reader") as conn, conn.cursor(row_factory=dict_row) as cur:
+            cur.execute("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ")
+            row = cur.execute("SELECT run_id FROM run_creations WHERE actor_ref=%s AND creation_id=%s",
+                              (actor_ref,key)).fetchone()
+            if row is None or not exercise_access(cur, row["run_id"], actor_ref):
+                return {"ok": False, "error": "not_found"}
+            return {"ok": True, "run": self._run(cur,row["run_id"])}
+
+
+    def get_exercise_conditions(self, exercise_id, actor_ref, actor_role):
+        if not allowed("create_run", actor_role):
+            return {"ok": False, "error": "forbidden"}
+        if not isinstance(actor_ref, str) or not actor_ref.strip():
+            return {"ok": False, "error": "invalid_input"}
+        try:
+            eid = UUID(str(exercise_id))
+        except (ValueError, TypeError):
+            return {"ok": False, "error": "invalid_input"}
+        with self.pg.connect(DATABASE) as conn, conn.cursor(row_factory=dict_row) as cur:
+            row = cur.execute("""SELECT a.mode,v.scenario_snapshot FROM exercise_assignments a
+                JOIN exercise_variants v USING (variant_id,variant_version)
+                WHERE a.exercise_id=%s AND a.actor_ref=%s FOR UPDATE OF a""",
+                (eid,actor_ref)).fetchone()
+            if row is None:
+                return {"ok": False, "error": "not_found"}
+            record_exposure(cur,eid,actor_ref,"conditions")
+            return {"ok": True, "scenario": row["scenario_snapshot"], "mode": row["mode"]}
