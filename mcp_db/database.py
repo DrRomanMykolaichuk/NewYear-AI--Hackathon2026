@@ -628,12 +628,34 @@ class Store:
                     return {"ok": False, "error": str(exc)}
                 plans.append({"plan_id": plan["plan_id"],
                               "assignments": plan["assignments"], "metrics": metrics})
+            event = cur.execute("""SELECT parent_run_id,child_run_id,event_code,event_version,changes
+                FROM run_events WHERE parent_run_id=%s OR child_run_id=%s""",(rid,rid)).fetchone()
+            adaptation = []
+            if event is not None:
+                if not all(exercise_access(cur,event[k],actor_ref) for k in ("parent_run_id","child_run_id")):
+                    return {"ok":False,"error":"not_found"}
+                if event["child_run_id"] == rid:
+                    parent = self._run(cur,event["parent_run_id"])
+                    if parent is not None and parent["plans_visible"]:
+                        from .adaptation import compare_adaptation
+                        original = {p["plan_id"]:p for p in parent["proposals"]}
+                        for plan in plans:
+                            pid = plan["plan_id"]
+                            if pid in original:
+                                try:
+                                    result = compare_adaptation(parent["scenario"],run["scenario"],
+                                        original[pid]["assignments"],plan["assignments"],weights)
+                                except InvalidPlan as exc:
+                                    return {"ok":False,"error":str(exc)}
+                                adaptation.append({"plan_id":pid,**result})
+                for k in ("parent_run_id","child_run_id"):
+                    event[k] = str(event[k])
             return {"ok": True, "context": {
                 "run_id": run["run_id"], "revision": run["revision"],
                 "scenario": run["scenario"], "status": run["status"],
                 "formula_version": profile["formula_version"] if profile else "score-v1",
                 "weights": weights, "retrospective": profile is None,
-                "plans": plans, "event": None,
+                "plans": plans, "event": event, "adaptation": adaptation,
                 "approved_plan_id": run["result"]["plan_id"] if run["result"] else None,
             }}
 
