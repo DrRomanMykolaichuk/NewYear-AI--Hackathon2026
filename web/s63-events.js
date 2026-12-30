@@ -24,6 +24,7 @@
   const t = (u,e)=>state.lang==='en'?e:u;
   const root=document.createElement('section');
   root.id='stage63';
+  root.setAttribute('aria-labelledby','stage63-title');
   root.hidden=true;
   const css=document.createElement('link');
   css.rel='stylesheet';
@@ -200,6 +201,7 @@
         s.op=op;
       }catch{s.error='storage';render();return}
     }
+    const fromPanel=root.contains(document.activeElement);
     s.busy=true;s.error=null;render();
     try{
       const child=await request(s,recover?'run-creations/current':endpoint(s,'events'),s.op,!recover);
@@ -219,7 +221,13 @@
         forget(s);s.confirmed=false;
       }else s.error='unknown';
     }finally{
-      if(s===state){s.busy=false;render();if(!s.event)poll(s)}
+      if(s===state){
+        const restore=fromPanel&&(document.activeElement===document.body||root.contains(document.activeElement));
+        s.busy=false;
+        render();
+        if(restore)root.querySelector('a,button.ev-primary:enabled,button[aria-pressed=true],button:enabled')?.focus();
+        if(!s.event)poll(s);
+      }
     }
   }
   function controls(s){
@@ -234,6 +242,7 @@
     }
     if(s.op){
       node(root,'p',t(...codes[s.op.code])+' · '+(s.busy?t('Звіряємо…','Checking…'):t('Перевірте результат попереднього запиту.','Check the previous request.')));
+      if(s.busy)return;
       button(root,t('Відновити за ключем','Recover by key'),()=>submit(s,true));
       if(s.retry)button(root,t('Повторити з тим самим ключем','Retry with the same key'),()=>submit(s),'ev-primary');
       return;
@@ -292,6 +301,13 @@
         }
       }
     });
+    // X1 changes the denominator. Compare the same priorities on both sides.
+    const c=item.common_priority;
+    if(item.added_task_ids?.includes('X1')&&number(c?.total)&&c.total>0&&
+       number(c.before)&&c.before<=c.total&&number(c.revised_after)&&c.revised_after<=c.total){
+      node(card,'p',t('Спільні пріоритети вчасно (без X1) ','Shared priorities on time (without X1) ')+
+        c.before+'/'+c.total+' → '+c.revised_after+'/'+c.total);
+    }
     const valid=item.unchanged_after.admissible&&item.revised_after?.admissible;
     node(card,'p',t('Вплив події ','Impact ')+(item.before.admissible&&item.unchanged_after.admissible?fmt(item.event_impact):'—')+
       t(' · Виграш від адаптації ',' · Adaptation gain ')+(valid?fmt(item.adaptation_gain):'—')+
@@ -304,7 +320,7 @@
     root.hidden=false;
     root.replaceChildren();
     node(root,'small','S6.3   /   '+t('АДАПТАЦІЯ','ADAPTATION'),'ev-tag');
-    node(root,'h3',e?t(...codes[e.event_code]):t('Зміна умов','Change of conditions'));
+    node(root,'h3',e?t(...codes[e.event_code]):t('Зміна умов','Change of conditions')).id='stage63-title';
     if(!e){
       controls(s);
       if(s.error)node(root,'p',Object.hasOwn(errors,s.error)?t(...errors[s.error]):s.error==='storage'?
