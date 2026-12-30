@@ -15,6 +15,7 @@ from fastapi.responses import JSONResponse, RedirectResponse, Response
 from oauthlib.oauth2 import WebApplicationClient
 
 from .app import create_app
+from .creation import pseudonym
 from .models import Role
 
 ROLES = ("head", "education", "research")
@@ -184,6 +185,7 @@ class SharedAccess:
             return deny()
         if session.role == "head" and RECOMMEND.fullmatch(path):
             return deny()
+        request.state.actor_ref = pseudonym(self.config.client_id, self.config.ids[ROLES.index(session.role)])
         request.state.session = session
         request.state.role = session.role
         return await call_next(request)

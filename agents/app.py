@@ -1,6 +1,8 @@
 """Приватний запуск S4 з кореня репозиторію: python -m uvicorn agents.app:app."""
 
+import asyncio
 import os
+import re
 from contextlib import asynccontextmanager
 from typing import TYPE_CHECKING
 from uuid import UUID
@@ -11,6 +13,7 @@ from fastapi.responses import FileResponse, HTMLResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import TypeAdapter, ValidationError
 
+from .creation import actor_ref, creation_args, verify_operation
 from .coach import provider, suggest_question
 from .dialogue import Dialogue, Submission, respond
 from .evaluation import InvalidPlan, validate_plan
@@ -42,7 +45,7 @@ ERRORS = {
     404: {"not_found"},
     409: {
         "stale_revision", "stale_draft", "manual_fixed", "manual_required",
-        "finished", "duplicate_turn", "chat_open",
+        "finished", "duplicate_turn", "chat_open", "creation_conflict", "exercise_locked",
     },
     422: {
         "invalid_input",
@@ -83,7 +86,9 @@ def create_app(*, role: Role | None = None, tools: StdioTools | None = None,
         @app.middleware("http")
         async def private_mode(request: Request, call_next):
             if role not in ("head", "education", "research"):
-                return JSONResponse({"detail": "unauthenticated"}, status_code=401)
+                return JSONResponse({"detail": "unauthenticated"}, status_code=401, headers={"Cache-Control": "no-store"})
+            if role != "head" and re.fullmatch(r"/api/v2/runs/[^/]+/manual(?:/.*)?", request.url.path):
+                return JSONResponse({"detail": "forbidden"}, status_code=403, headers={"Cache-Control": "no-store"})
             request.state.role = role
             response = await call_next(request)
             response.headers["Cache-Control"] = "no-store"
@@ -100,7 +105,9 @@ def create_app(*, role: Role | None = None, tools: StdioTools | None = None,
                 return JSONResponse({"detail": exc.code}, status_code=status)
         return JSONResponse({"detail": "mcp_unavailable"}, status_code=503)
 
-    async def read_model(model, name, field, **arguments):
+    async def read_model(model, name, field, *, caller=None, **arguments):
+        if caller is not None and isinstance(client, StdioTools):
+            arguments["_caller"] = (actor_ref(caller), caller.state.role)
         payload = await client.call(name, field, **arguments)
         try:
             return TypeAdapter(model).validate_python(payload)
@@ -124,13 +131,40 @@ def create_app(*, role: Role | None = None, tools: StdioTools | None = None,
             raise ToolError()
         return available
 
+    # Спільний сайт має один процес. Серіалізуємо лише створення з ключем,
+    # транзакція й унікальність у PostgreSQL залишаються обов'язковими.
+    creation_lock = asyncio.Lock()
+
+    async def recovered(request: Request, key: dict) -> Run:
+        run = await read_model(Run, "get_creation", "run", actor_role=request.state.role, **key)
+        return check_snapshot(run.run_id, run)
+
+    @api.get("/run-creations/current")
+    async def recover_run(request: Request) -> RunView:
+        key = creation_args(request, required=True)
+        return view(request, await recovered(request, key))
+
     @api.post("/runs", status_code=201)
-    async def create_run(request: Request, body: CreateRun) -> RunView:
-        if request.state.role != "head":
-            raise HTTPException(403, "forbidden")
+    async def create_run(request: Request, body: CreateRun, response: Response) -> RunView:
+        key = creation_args(request, required=False)
+        if not key:
+            return await create_new(request, body, key)
+        async with creation_lock:
+            try:
+                existing = await recovered(request, key)
+            except ToolError as exc:
+                if exc.code != "not_found":
+                    raise
+            else:
+                verify_operation(existing, body)
+                response.status_code = 200
+                return view(request, existing)
+            return await create_new(request, body, key)
+
+    async def create_new(request: Request, body: CreateRun, key: dict) -> RunView:
         if body.scenario_id not in SCENARIO_WINDOWS:
             raise HTTPException(404, "not_found")
-        scenario = await read_model(Scenario, "get_scenario", "scenario", scenario_id=body.scenario_id)
+        scenario = await read_model(Scenario, "get_scenario", "scenario", scenario_id=body.scenario_id, caller=request)
         if scenario.id != body.scenario_id:
             raise ToolError()
         try:
@@ -147,7 +181,7 @@ def create_app(*, role: Role | None = None, tools: StdioTools | None = None,
             rules_version=MCP_RULES_VERSION,
             proposals=[p.model_dump(mode="json") for p in plans],
             actor_role=request.state.role,
-            **mode_args,
+            caller=request, **key, **mode_args,
         )
         if run.scenario != scenario or run.mode != body.mode or run.revision != 0:
             raise ToolError()
@@ -165,18 +199,20 @@ def create_app(*, role: Role | None = None, tools: StdioTools | None = None,
             raise ToolError() from exc
         return run
 
-    async def load_run(run_id: UUID) -> Run:
-        run = await read_model(Run, "get_run", "run", run_id=str(run_id))
+    async def load_run(request: Request, run_id: UUID) -> Run:
+        run = await read_model(Run, "get_run", "run", run_id=str(run_id), caller=request)
         return check_snapshot(run_id, run)
 
     @api.get("/runs/{run_id}")
     async def get_run(request: Request, run_id: UUID) -> RunView:
-        return view(request, await load_run(run_id))
+        return view(request, await load_run(request, run_id))
 
     async def editable_run(request: Request, run_id: UUID) -> Run:
         if request.state.role != "head":
             raise HTTPException(403, "forbidden")
-        run = await load_run(run_id)
+        run = await load_run(request, run_id)
+        if run.status != "open":
+            raise HTTPException(409, "finished")
         if run.manual.status == "fixed":
             raise HTTPException(409, "manual_fixed")
         return run
@@ -185,26 +221,29 @@ def create_app(*, role: Role | None = None, tools: StdioTools | None = None,
     # в editable_run або chat_run. Параметри з браузера ролі не задають.
     async def read_draft(request: Request, run: Run) -> Draft:
         draft = await read_model(
-            Draft, "get_manual_draft", "draft", run_id=str(run.run_id), actor_role=request.state.role
+            Draft, "get_manual_draft", "draft", run_id=str(run.run_id), actor_role=request.state.role, caller=request
         )
         return verify_draft(run, draft)
 
     board = APIRouter(prefix="/runs/{run_id}/manual")
 
     @board.get("")
-    async def get_manual(request: Request, run: Run = Depends(editable_run)) -> Draft:
+    async def get_manual(request: Request, run_id: UUID) -> Draft:
+        run = await editable_run(request, run_id)
         return await read_draft(request, run)
 
     @board.post("/preview")
-    async def preview_manual(body: ManualInput, run: Run = Depends(editable_run)) -> Preview:
+    async def preview_manual(request: Request, body: ManualInput, run_id: UUID) -> Preview:
+        run = await editable_run(request, run_id)
         return preview(run, body)
 
     @board.put("")
-    async def save_manual(request: Request, body: SaveDraft, run: Run = Depends(editable_run)) -> Draft:
+    async def save_manual(request: Request, body: SaveDraft, run_id: UUID) -> Draft:
+        run = await editable_run(request, run_id)
         check_versions(run, await read_draft(request, run), body)
         preview(run, body)
         saved = await read_model(
-            Draft, "save_manual_draft", "draft", run_id=str(run.run_id), actor_role=request.state.role,
+            Draft, "save_manual_draft", "draft", run_id=str(run.run_id), actor_role=request.state.role, caller=request,
             **body.model_dump(mode="json"),
         )
         if (
@@ -216,13 +255,14 @@ def create_app(*, role: Role | None = None, tools: StdioTools | None = None,
         return verify_draft(run, saved)
 
     @board.post("/finalize")
-    async def finalize_manual(request: Request, body: Versions, run: Run = Depends(editable_run)) -> RunView:
+    async def finalize_manual(request: Request, body: Versions, run_id: UUID) -> RunView:
+        run = await editable_run(request, run_id)
         draft = await read_draft(request, run)
         check_versions(run, draft, body)
         candidate = manual_plan(run, draft)
         # MCP повторно звіряє обидві версії під блокуванням у транзакції.
         result = await read_model(
-            Run, "finalize_manual_plan", "run", run_id=str(run.run_id), actor_role=request.state.role,
+            Run, "finalize_manual_plan", "run", run_id=str(run.run_id), actor_role=request.state.role, caller=request,
             candidate=candidate.model_dump(mode="json"), **body.model_dump(),
         )
         check_snapshot(run.run_id, result)
@@ -239,7 +279,7 @@ def create_app(*, role: Role | None = None, tools: StdioTools | None = None,
     async def chat_run(request: Request, run_id: UUID) -> Run:
         if request.state.role != "head":
             raise HTTPException(403, "forbidden")
-        run = await load_run(run_id)
+        run = await load_run(request, run_id)
         require_plans_visible(run)
         return run
 
@@ -261,15 +301,15 @@ def create_app(*, role: Role | None = None, tools: StdioTools | None = None,
 
     async def read_chat(request: Request, run: Run) -> Dialogue:
         dialog = await read_model(Dialogue, "get_dialogue", "dialogue",
-                                  run_id=str(run.run_id), actor_role=request.state.role)
+                                  run_id=str(run.run_id), actor_role=request.state.role, caller=request)
         return dialog.verify(run)
 
-    @api.get("/runs/{run_id}/chat")
+    @api.get("/runs/{run_id}/chat", response_model_exclude_unset=True)
     async def get_chat(request: Request, response: Response, run: Run = Depends(chat_run)) -> Dialogue:
         response.headers["X-Chat-Provider"] = provider()
         return await read_chat(request, run)
 
-    @api.post("/runs/{run_id}/chat/messages")
+    @api.post("/runs/{run_id}/chat/messages", response_model_exclude_unset=True)
     async def message(request: Request, body: Submission, response: Response, run: Run = Depends(chat_run)) -> Dialogue:
         dialog = await read_chat(request, run)
         if dialog.repeated(body):
@@ -277,7 +317,7 @@ def create_app(*, role: Role | None = None, tools: StdioTools | None = None,
         turn = respond(run, dialog, body)
         response.headers["X-Chat-Provider"] = await suggest_question(turn, body)
         # За час відповіді моделі версія могла змінитись. Остаточна звірка в MCP.
-        saved = await read_model(Dialogue, "append_turn", "dialogue", **turn.arguments(body))
+        saved = await read_model(Dialogue, "append_turn", "dialogue", caller=request, **turn.arguments(body))
         if saved.run_id != run.run_id or saved.revision <= run.revision or not saved.repeated(body):
             raise ToolError()
         return saved

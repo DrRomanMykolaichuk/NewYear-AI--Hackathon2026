@@ -65,6 +65,8 @@ class StdioTools:
         try:
             async with stdio_client(self.params) as streams, ClientSession(*streams) as session:
                 await session.initialize()
+                schema = await session.list_tools()
+                self._parameters = {t.name: set(t.inputSchema.get("properties", {})) for t in schema.tools}
                 if not ready.done():
                     ready.set_result(session)
                     await stop.wait()
@@ -81,7 +83,7 @@ class StdioTools:
                 await self._owner
             self._owner = None
 
-    async def call(self, name: str, field: str, **arguments):
+    async def call(self, name: str, field: str, *, _caller=None, **arguments):
         async with self._lock:
             if self._owner is None or self._owner.done():
                 self._ready = asyncio.get_running_loop().create_future()
@@ -90,7 +92,25 @@ class StdioTools:
             try:
                 async with asyncio.timeout(self.timeout):
                     session = await self._ready
+                    params = self._parameters.get(name, set())
+                    if name == "get_creation" or "creation_id" in arguments:
+                        # Старий MCP може проігнорувати зайві параметри. Не допустити
+                        # створення без ключа, навіть якщо інструменти оновлено частково.
+                        required = {"actor_ref", "creation_id", "actor_role"}
+                        if not all(required <= self._parameters.get(tool, set())
+                                   for tool in ("create_run", "get_creation")):
+                            raise ToolError()
+                    if _caller and "actor_ref" in params:
+                        arguments.setdefault("actor_ref", _caller[0])
+                        if "actor_role" in params:
+                            arguments.setdefault("actor_role", _caller[1])
+                    if name == "append_turn" and "get_creation" not in self._parameters:
+                        # S5 не зберігає походження. Обираємо формат ДО єдиного запису.
+                        arguments["replies"] = [{k: v for k, v in reply.items() if k != "source"}
+                                                for reply in arguments["replies"]]
                     result = await session.call_tool(name, arguments)
+            except ToolError:
+                raise
             except asyncio.CancelledError:
                 await self.close()
                 raise

@@ -26,8 +26,25 @@ FACT = re.compile(r"чому|поясн|навіщо|годин|навантаж
                   r"|можете|ситуаці|розподіл|статус|термін|вистач|допуск|готов|стан\b")
 
 
+POLL = re.compile(r"кож(?:ен|ний|на|ного)|хто підтрим|думк\w* (?:команди|усіх)|усі співробітники|опитай")
+FOLLOW_UP = re.compile(
+    r"(?:а |і |то )?(?:ви |чи )?(?:встигаєте |встигнете |зможете |можете |вистачить часу )?"
+    r"(?:до першого (?:строку|терміну|дедлайну)|(?:у|в) першому вікні|до кінця першого вікна)"
+    r"(?: встигнете| зможете| вистачить часу)?[?!.]*"
+)
+
+
+def task_ids(text: str) -> set[str]:
+    return {v.upper() for v in re.findall(r"\b[a-z]\d+\b", text.lower()) if v[0] not in "pu"}
+
+
 def parse(text: str) -> Intent:
     line = " ".join(text.casefold().split())
+    # Цитата не повинна перетворитися на команду, навіть якщо містить «передай».
+    if re.match(r"^(?:наприклад\b|приклад\b|[«“„\"])", line):
+        return Intent("example")
+    if FOLLOW_UP.fullmatch(line):
+        return Intent("follow_up")
     if re.fullmatch(r"(?:завершую|закінчую|завершити|завершуємо) (?:переговори|обговорення)[.!]?", line):
         return Intent("close")
     decision = DECISION.fullmatch(line)
@@ -35,6 +52,8 @@ def parse(text: str) -> Intent:
         reject = decision["verb"] in ("відхиляю", "відмовляюся від", "скасовую")
         return Intent("reject" if reject else "accept", offer_id=decision["number"].upper())
     # Згадки номера, цитати, заперечення і складені фрази ніколи не є згодою.
+    if re.search(r"[«“„\"]", line):
+        return Intent("clarify")
     if re.search(r"погодж|приймаю|відхиля|підтвердж|заверш|схвал|скасовую|відмовляюся", line):
         return Intent("facts" if FACT.search(line) else "clarify")
     choice = BASE.match(line)
@@ -42,8 +61,10 @@ def parse(text: str) -> Intent:
     if choice:
         base = {"а": "A", "в": "B"}.get(choice[1], choice[1].upper())
         line = line[choice.end():].lstrip(".,!: ")
-        if re.match(r"(?:чи|або|і|та|/|\?)", line):
-            return Intent("clarify")
+        other = "bв" if base == "A" else "aа"
+        if (re.match(r"(?:чи\b|або\b|і\b|та\b|/|\?)", line)
+                or re.search(rf"\b(?:[ab]|(?:план|основа|обираю|основу) [{other}])\b", line)):
+            return Intent("ambiguous")
     tasks = re.findall(r"\b[a-z]\d+\b", line)
     ids = [x.upper() for x in tasks if x[0] not in "pu"]
     people = [x.upper() for x in tasks if x.startswith("p")]
