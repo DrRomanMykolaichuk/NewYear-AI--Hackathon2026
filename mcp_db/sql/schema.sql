@@ -186,3 +186,11 @@ CREATE TABLE IF NOT EXISTS exercise_exposures (
     recorded_at timestamptz NOT NULL DEFAULT now(),
     PRIMARY KEY (exercise_id, stage)
 );
+
+-- Private variant snapshots are provisioned by the instructor, never the public catalog.
+CREATE TABLE IF NOT EXISTS exercise_variants (
+    variant_id text NOT NULL,
+    variant_version text NOT NULL,
+    scenario_snapshot jsonb NOT NULL CHECK (jsonb_typeof(scenario_snapshot) = 'object'),
+    PRIMARY KEY (variant_id, variant_version)
+);
