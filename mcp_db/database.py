@@ -8,6 +8,7 @@ from psycopg.types.json import Jsonb
 
 from .cluster import DATABASE
 from .permissions import allowed
+from .scoring import DEFAULT_WEIGHTS, score_plan
 from .exercises import exercise_access, lock_assignment, bind_assignment, record_exposure
 from .validators import InvalidPlan, manual_metrics, validate_manual_source, validate_manual_candidate, calculate_metrics, _same_metric
 
@@ -70,7 +71,7 @@ class Store:
             cur.execute("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ")
             return self._scenario(cur, sid)
 
-    def create_run(self, sid, rules_version, proposals, actor_role, validate, mode="standard", creation_id=None, actor_ref=None, exercise_id=None):
+    def create_run(self, sid, rules_version, proposals, actor_role, validate, mode="standard", creation_id=None, actor_ref=None, exercise_id=None, weights=None):
         if not allowed("create_run", actor_role):
             return {"ok":False,"error":"forbidden"}
         if mode not in ("standard", "human_first"):
@@ -84,6 +85,25 @@ class Store:
                 return {"ok": False, "error": "invalid_input"}
         with self.pg.connect(DATABASE) as conn, conn.cursor(row_factory=dict_row) as cur:
             # READ COMMITTED is required for a fresh snapshot after waiting on the key lock.
+            profile = dict(DEFAULT_WEIGHTS) if weights is None else weights
+            if exercise_id is not None:
+                assigned = cur.execute(
+                    "SELECT scoring_weights FROM exercise_assignments WHERE exercise_id=%s AND actor_ref=%s FOR UPDATE",
+                    (exercise_id,actor_ref)).fetchone()
+                if assigned is None:
+                    return {"ok": False, "error": "not_found"}
+                profile = assigned["scoring_weights"] if assigned["scoring_weights"] is not None else dict(DEFAULT_WEIGHTS)
+                if weights is not None and weights != profile:
+                    return {"ok": False, "error": "invalid_weights"}
+            from math import isfinite
+            if (not isinstance(profile, dict) or profile.keys() != DEFAULT_WEIGHTS.keys()
+                    or any(type(v) not in (int,float) or v < 0 or
+                           (type(v) is float and not isfinite(v)) for v in profile.values())
+                    or not any(profile.values())):
+                return {"ok": False, "error": "invalid_weights"}
+            if weights is not None and (not isinstance(weights, dict) or
+                    any(type(v) not in (int,float) for v in weights.values())):
+                return {"ok": False, "error": "invalid_weights"}
             if creation_id is not None:
                 try:
                     key = UUID(str(creation_id))
@@ -91,7 +111,7 @@ class Store:
                     return {"ok": False, "error": "invalid_input"}
                 if not isinstance(actor_ref, str) or not actor_ref.strip():
                     return {"ok": False, "error": "invalid_input"}
-                parameters = {"operation": "create", "scenario_id": sid, "mode": mode}
+                parameters = {"operation": "create", "scenario_id": sid, "mode": mode, "weights": profile}
                 if exercise_id is not None:
                     parameters["exercise_id"] = str(exercise_id)
                 cur.execute("SELECT pg_advisory_xact_lock(hashtextextended(%s, 0))",
@@ -100,7 +120,9 @@ class Store:
                     "SELECT parameters,run_id FROM run_creations WHERE actor_ref=%s AND creation_id=%s",
                     (actor_ref,key)).fetchone()
                 if previous is not None:
-                    if previous["parameters"] != parameters:
+                    stored_parameters = dict(previous["parameters"])
+                    stored_parameters.setdefault("weights", dict(DEFAULT_WEIGHTS))
+                    if stored_parameters != parameters:
                         return {"ok": False, "error": "creation_conflict"}
                     if not exercise_access(cur, previous["run_id"], actor_ref):
                         return {"ok": False, "error": "not_found"}
@@ -130,9 +152,16 @@ class Store:
             error = validate(scenario, rules_version, proposals)
             if error:
                 return {"ok":False,"error":error}
+            try:
+                for plan in proposals:
+                    score_plan(scenario, plan["assignments"], profile)
+            except InvalidPlan as exc:
+                return {"ok": False, "error": str(exc)}
             rid = uuid4()
             negotiation = {"base_plan_id":None,"status":"explain_only" if sid=="week-01" else "ready","summary":"","accepted_count":0}
             cur.execute("INSERT INTO runs (run_id,scenario_snapshot,rules_version,mode) VALUES (%s,%s,%s,%s)", (rid,Jsonb(scenario),rules_version,mode))
+            cur.execute("INSERT INTO run_weights (run_id,formula_version,weights) VALUES (%s,'score-v1',%s)",
+                        (rid,Jsonb(profile)))
             for plan in proposals:
                 cur.execute("INSERT INTO plans VALUES (%s,%s,%s)", (rid,plan["plan_id"],Jsonb(plan)))
             cur.execute("INSERT INTO dialogue (run_id,negotiation) VALUES (%s,%s)", (rid,Jsonb(negotiation)))
