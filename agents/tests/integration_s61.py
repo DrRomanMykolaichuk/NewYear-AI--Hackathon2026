@@ -1,13 +1,14 @@
 """S6.1. Реальні HTTP → stdio → PostgreSQL 17, дані в окремому тимчасовому каталозі."""
 
 import asyncio
+from contextlib import contextmanager
 import tempfile
 import unittest
 from pathlib import Path
 from unittest.mock import patch
 from uuid import uuid4
 
-from agents.gateway import StdioTools, ToolError, server_parameters
+from agents.gateway import StdioTools, server_parameters
 from agents.tests.integration_s32 import edit, task, versions
 from agents.tests.integration_s4 import message
 from agents.tests.test_api import RUNS, browser
@@ -20,23 +21,16 @@ class Isolated(unittest.IsolatedAsyncioTestCase):
         home = self.enterContext(tempfile.TemporaryDirectory(prefix="agents-s61-"))
         params = server_parameters()
         params.env["DEPARTMENT_PG_HOME"] = str(Path(home) / "pg")
+        self.flag = Path(home) / "interrupt"
+        params.args = ["-B", "-m", "agents.tests.stdio_break", str(self.flag)]
         self.tools = StdioTools(params, timeout=60)
         self.enterContext(patch.dict("os.environ", AGENTS_CHAT_PROVIDER="rules"))
 
+    @contextmanager
     def interrupt(self, name, after):
-        # Завершуємо власний MCP безпосередньо перед викликом або після
-        # підтвердження транзакції. HTTP не одержує результату запису.
-        call = self.tools.call
-
-        async def once(tool, field, **args):
-            if tool != name:
-                return await call(tool, field, **args)
-            if after:
-                await call(tool, field, **args)
-            await self.tools.close()
-            raise ToolError()
-
-        return patch.object(self.tools, "call", side_effect=once)
+        self.flag.write_text(name + (" after" if after else " before"))
+        yield
+        self.assertFalse(self.flag.exists(), "The stdio interruption was not reached")
 
 
 class Regression(Isolated):
@@ -66,9 +60,8 @@ class Regression(Isolated):
             ]):
                 data = message(text, index, recipient)
                 if index in (2, 4):
-                    with self.interrupt("append_turn", after=index == 4) as fault:
+                    with self.interrupt("append_turn", after=index == 4):
                         self.assertEqual((await c.post(send, json=data)).status_code, 503)
-                        self.assertEqual(sum(a.args[0] == "append_turn" for a in fault.await_args_list), 1)
                     restored = (await c.get(chat)).json()
                     self.assertEqual(restored["revision"], index + int(index == 4))
                 saved = await c.post(send, json=data)

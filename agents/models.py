@@ -35,6 +35,7 @@ class Input(Model):
 class CreateRun(Input):
     scenario_id: Name
     mode: Mode = "standard"
+    exercise_id: UUID | None = Field(default=None, strict=False)
 
 
 class CatalogItem(Model):

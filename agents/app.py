@@ -13,7 +13,7 @@ from fastapi.responses import FileResponse, HTMLResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import TypeAdapter, ValidationError
 
-from .creation import actor_ref, creation_args, verify_operation
+from .creation import Conditions, actor_ref, creation_args, verify_operation
 from .coach import provider, suggest_question
 from .dialogue import Dialogue, Submission, respond
 from .evaluation import InvalidPlan, validate_plan
@@ -146,7 +146,9 @@ def create_app(*, role: Role | None = None, tools: StdioTools | None = None,
 
     @api.post("/runs", status_code=201)
     async def create_run(request: Request, body: CreateRun, response: Response) -> RunView:
-        key = creation_args(request, required=False)
+        if "exercise_id" in body.model_fields_set and not body.exercise_id:
+            raise HTTPException(422, "invalid_input")
+        key = creation_args(request, required=body.exercise_id is not None)
         if not key:
             return await create_new(request, body, key)
         async with creation_lock:
@@ -157,14 +159,37 @@ def create_app(*, role: Role | None = None, tools: StdioTools | None = None,
                     raise
             else:
                 verify_operation(existing, body)
+                # get_creation не розкриває exercise_id. На відомому ключі
+                # create_run звіряє ВСІ параметри до валідації планів (#30).
+                # Порожній список унеможливлює створення в разі втрати прив’язки.
+                current = await read_model(
+                    Run, "create_run", "run", **body.model_dump(mode="json", exclude_none=True),
+                    rules_version=MCP_RULES_VERSION, proposals=[], actor_role=request.state.role, **key,
+                )
+                verify_operation(current, body)
+                if current.revision < existing.revision or current.scenario != existing.scenario:
+                    raise ToolError()
                 response.status_code = 200
-                return view(request, existing)
+                return view(request, check_snapshot(existing.run_id, current))
             return await create_new(request, body, key)
 
     async def create_new(request: Request, body: CreateRun, key: dict) -> RunView:
         if body.scenario_id not in SCENARIO_WINDOWS:
             raise HTTPException(404, "not_found")
-        scenario = await read_model(Scenario, "get_scenario", "scenario", scenario_id=body.scenario_id, caller=request)
+        if body.exercise_id is not None:
+            exercise_id = str(body.exercise_id)
+            assigned = await read_model(
+                Conditions, "get_exercise_conditions", ("scenario", "mode"), exercise_id=exercise_id,
+                actor_ref=actor_ref(request), actor_role=request.state.role,
+            )
+            if assigned.mode != body.mode:
+                raise ToolError("exercise_locked")
+            if assigned.scenario.id != body.scenario_id:
+                raise ToolError("not_found")
+            scenario = assigned.scenario
+            key = {**key, "exercise_id": exercise_id}
+        else:
+            scenario = await read_model(Scenario, "get_scenario", "scenario", scenario_id=body.scenario_id)
         if scenario.id != body.scenario_id:
             raise ToolError()
         try:

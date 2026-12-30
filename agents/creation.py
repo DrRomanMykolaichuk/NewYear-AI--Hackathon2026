@@ -5,7 +5,12 @@ from uuid import NAMESPACE_URL, UUID, uuid5
 from fastapi import HTTPException, Request
 
 from .gateway import ToolError
-from .models import CreateRun, Run
+from .models import CreateRun, Mode, Model, Run, Scenario
+
+
+class Conditions(Model):
+    scenario: Scenario
+    mode: Mode
 
 
 def actor_ref(request: Request) -> str:
@@ -34,6 +39,6 @@ def creation_args(request: Request, *, required: bool) -> dict:
 
 
 def verify_operation(run: Run, body: CreateRun) -> None:
-    # В S6.1 у базового тренування тільки два параметри. Не порівнюємо новий каталог.
+    # Це лише публічна частина перевірки. Відповідність exercise_id перевіряє MCP.
     if (run.scenario.id, run.mode) != (body.scenario_id, body.mode):
         raise ToolError("creation_conflict")

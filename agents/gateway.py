@@ -32,7 +32,7 @@ class ToolError(Exception):
         self.code = code
 
 
-def unpack(result: CallToolResult, field: str):
+def unpack(result: CallToolResult, field: str | tuple[str, ...]):
     payload = result.structuredContent
     if payload is None and len(result.content) == 1 and isinstance(result.content[0], TextContent):
         try:
@@ -48,9 +48,10 @@ def unpack(result: CallToolResult, field: str):
         if isinstance(error, str):
             raise ToolError(error)
         raise ToolError()
-    if result.isError or payload.get("ok") is not True or field not in payload:
+    fields = (field,) if isinstance(field, str) else field
+    if result.isError or payload.get("ok") is not True or not all(key in payload for key in fields):
         raise ToolError()
-    return payload[field]
+    return payload[field] if isinstance(field, str) else {k: payload[k] for k in fields}
 
 
 class StdioTools:
@@ -83,7 +84,7 @@ class StdioTools:
                 await self._owner
             self._owner = None
 
-    async def call(self, name: str, field: str, *, _caller=None, **arguments):
+    async def call(self, name: str, field: str | tuple[str, ...], *, _caller=None, **arguments):
         async with self._lock:
             if self._owner is None or self._owner.done():
                 self._ready = asyncio.get_running_loop().create_future()
@@ -99,6 +100,11 @@ class StdioTools:
                         required = {"actor_ref", "creation_id", "actor_role"}
                         if not all(required <= self._parameters.get(tool, set())
                                    for tool in ("create_run", "get_creation")):
+                            raise ToolError()
+                    if "exercise_id" in arguments:
+                        if ("exercise_id" not in self._parameters.get("create_run", set())
+                                or not {"exercise_id", "actor_ref", "actor_role"} <=
+                                self._parameters.get("get_exercise_conditions", set())):
                             raise ToolError()
                     if _caller and "actor_ref" in params:
                         arguments.setdefault("actor_ref", _caller[0])

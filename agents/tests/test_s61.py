@@ -58,7 +58,9 @@ class CreationBoundary(unittest.IsolatedAsyncioTestCase):
                 r = await c.post(RUNS, json=changed, headers=self.headers)
                 self.assertEqual((r.status_code, r.json()["detail"]), (409, "creation_conflict"))
             self.assertEqual((await c.get(RECOVER, headers=self.headers)).json(), response.json())
-        self.assertTrue(all(a.args[0] == "get_creation" for a in self.tools.call.await_args_list))
+        self.assertEqual([a.args[0] for a in self.tools.call.await_args_list],
+                         ["get_creation", "create_run", "get_creation", "get_creation", "get_creation"])
+        self.assertEqual(self.tools.call.await_args_list[1].kwargs["proposals"], [])
 
     async def test_parallel_same_key_only_one_creation(self):
         run = Conversation().run.model_dump(mode="json")
@@ -74,6 +76,8 @@ class CreationBoundary(unittest.IsolatedAsyncioTestCase):
                     raise ToolError("not_found")
                 return saved[pair]
             self.assertEqual(name, "create_run")
+            if not args["proposals"]:
+                return saved[pair]
             self.assertNotIn(pair, saved)
             saved[pair] = run
             return run
@@ -116,6 +120,35 @@ class CreationBoundary(unittest.IsolatedAsyncioTestCase):
             self.assertEqual(call.kwargs, {"actor_role": "head", "actor_ref": pseudonym(SETTINGS.client_id, IDS[0]),
                                            "creation_id": self.key})
         self.assertNotEqual(pseudonym("same", 1), pseudonym("same", 2))
+
+    async def test_t38_private_assignment_and_replay(self):
+        eid = str(uuid4())
+        data = GRANT | {"mode": "human_first", "exercise_id": eid}
+        scenario = Conversation().run.scenario.model_dump()
+        scenario["title"] = "Synthetic variant"
+        private = Conversation().run.model_dump(mode="json") | {
+            "mode": "human_first", "plans_visible": False, "scenario": scenario, "proposals": []}
+        assigned = {"mode": "human_first", "scenario": scenario}
+        async with browser(self.tools) as c:
+            self.assertEqual((await c.post(RUNS, json=data)).status_code, 422)
+            self.tools.call.assert_not_awaited()
+            self.tools.call.side_effect = [ToolError("not_found"), assigned]
+            r = await c.post(RUNS, json=data | {"mode": "standard"}, headers=self.headers)
+            self.assertEqual((r.status_code, r.json()), (409, {"detail": "exercise_locked"}))
+            self.tools.call.reset_mock()
+            self.tools.call.side_effect = [ToolError("not_found"), assigned, private]
+            r = await c.post(RUNS, json=data, headers=self.headers)
+            self.assertEqual((r.status_code, r.json()["proposals"]), (201, []))
+            self.assertNotIn(eid, r.text)
+            self.assertEqual([call.args[0] for call in self.tools.call.await_args_list],
+                             ["get_creation", "get_exercise_conditions", "create_run"])
+            self.assertEqual(self.tools.call.call_args.kwargs["exercise_id"], eid)
+            for changed in (GRANT | {"mode": "human_first"}, data | {"exercise_id": str(uuid4())}):
+                self.tools.call.side_effect = [private, ToolError("creation_conflict")]
+                r = await c.post(RUNS, json=changed, headers=self.headers)
+                self.assertEqual((r.status_code, r.json()), (409, {"detail": "creation_conflict"}))
+                self.assertEqual(self.tools.call.call_args.kwargs.get("exercise_id"), changed.get("exercise_id"))
+                self.assertEqual(self.tools.call.call_args.kwargs["proposals"], [])
 
     async def test_validation_before_lookup(self):
         async with browser(self.tools) as c:
