@@ -50,7 +50,7 @@ class MCPIntegration(unittest.IsolatedAsyncioTestCase):
                 async with ClientSession(reader, writer) as session:
                     await session.initialize()
                     tools = await session.list_tools()
-                    self.assertEqual({t.name for t in tools.tools}, {"list_scenarios","get_scenario","create_run","get_run","get_manual_draft","save_manual_draft","finalize_manual_plan","get_dialogue","append_turn","save_recommendation","commit_turn"})
+                    self.assertEqual({t.name for t in tools.tools}, {"list_scenarios","get_scenario","create_run","get_run","get_manual_draft","save_manual_draft","finalize_manual_plan","get_dialogue","append_turn","save_recommendation","commit_turn","get_creation"})
                     catalog = (await call(session, "list_scenarios"))["scenarios"]
                     self.assertEqual([s["id"] for s in catalog], ["course-01","grant-01","week-01"])
                     scenario = (await call(session, "get_scenario", {"scenario_id":"week-01"}))["scenario"]
