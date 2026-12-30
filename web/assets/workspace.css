@@ -41,20 +41,6 @@ body.ws-focus .workspace:has(.ws-nav){display:block}
 .ws-linked,.ws-related{outline:3px solid var(--ws-accent);outline-offset:1px}
 .ws-eligible{display:block;color:var(--ws-accent);font-weight:bold;font-size:13px}
 #presence:not(:empty){display:block;font-weight:600;border-left:3px solid var(--ws-accent);padding-left:8px}
-.ws-steel{--ws-text:#eef1f3;--ink:#eef1f3;--ws-bg:#21252a;--ws-soft:#30373c;--ws-line:#536067;--line:#536067;--ws-accent:#89e1ce;--blue:#92c7ff;--muted:#c4ccd4;--navy:#f2f5f6;--soft:#30373c;background:#101214;color:#eef1f3;color-scheme:dark}
-.ws-steel :is(.panel,.context,.metric,.plan,.person,.lane,.chart-card,.task-detail,.d-card,.d-board,.d-person,.d-pool,.day-detail,.chip,.d-btn,.day,.d-table,.auth-action,.mode-link,.lang,.d-toolbar,.d-target,.d-public-tasks,.d-public-staff,.d-conditions,.d-actions,.d-conditions>*,.d-table td,.d-table th,.matrix-table td,.matrix-table th,.d-person-head,.assignment,.demo-note,.chart-card>div,.help-body,.detail-note,input,select,textarea){
-  color:var(--ws-text);background:var(--ws-bg);border-color:var(--ws-line)}
-.ws-steel :is(h1,h2,h3,.eyebrow,.muted,.sublabel,.status,.metric small,.plan small,.footer,.d-person-name){color:inherit}
-.ws-steel :is(.ws-tools #ws-study-action,.plan[aria-pressed=true],.d-card.is-selected,.lang button[aria-pressed=true],.ws-tools button[aria-pressed=true],#ws-study #ws-record){background:#184f47;color:#fff;border-color:#72dfc7}
-.ws-steel :is(.task,.task *,.d-card,.d-card *,.day,.day *,.d-btn.primary,.lang button){color:#162334}
-.ws-steel :is(.day,.d-card,.lang button){background:#d9e1e6}
-.ws-steel .task{background:#cedde9}
-.ws-steel .task.ontime{background:#c6ead8}
-.ws-steel :is(.task.late,.d-card.late){background:#ffdf9f}
-.ws-steel :is(.task-risk,.d-card.risk){background:#ffd2c7}
-.ws-steel .d-btn.primary{background:#89e1ce}
-.ws-steel .cover-copy{background:#1b2024}
-.ws-steel .cover-image:before{background:linear-gradient(90deg,#1b2024,transparent 64%)}
 @media(min-width:901px){
   .ws-compact .workspace:has(.ws-nav:not([hidden])){grid-template-columns:64px minmax(0,1fr)}
   .ws-compact #nav.ws-nav{overflow:visible}
@@ -88,27 +74,8 @@ body.ws-focus .workspace:has(.ws-nav){display:block}
 }
 @media(prefers-reduced-motion:reduce){.ws-nav *,#ws-study *,.task,.d-card,.metric,.panel{animation:none!important;transition:none!important}}
 
-/* Existing S3-S5 widgets with light, fixed backgrounds need their own foreground. */
-.ws-steel{--green:#81e2b3;--amber:#ffca80}
-.ws-steel :is(.d-info,.d-status:not(.error),.window,.placeholder,.date,.roster-row.active,.d-lane,.d-drop:not(.target-good,.target-late,.target-bad),.catalog-card,.mode-option,.detail-status:not(.risk,.late,.ontime)){
-  background:#323b42;color:#f4f7f9;border-color:#65757d}
-.ws-steel .date.has-duty,.ws-steel .date[aria-selected=true],.ws-steel .mode-option:has(input:checked),.ws-steel .catalog-card[aria-pressed=true]{background:#1b504a;color:#e8fffa}
-.ws-steel .date[aria-pressed=true]{outline:2px solid #91ddff}
-.ws-steel :is(.time-slot,.time-slot *,.d-card *,.d-card.is-selected,.task .why,.task .status,.task .muted,.task .risk-label){color:#17242d}
-.ws-steel .d-card.is-selected{background:#bce5dc;outline:2px solid #74eacd}
-.ws-steel .task .risk-label,.ws-steel .task.late .status{color:#86241c}
-.ws-steel .matrix-table td.matrix-assigned{background:#265047;color:#fff}
-.ws-steel .matrix-table td.matrix-yes{color:#91e7b8}
-.ws-steel .d-card .d-task{background:transparent;color:#17242d}
-.ws-steel .d-card button:not(.d-task){background:#fff;color:#132432}
-.ws-steel :is(.metric-help summary,.detail-close){background:#f1f5fb;color:#17242d}
-.ws-steel .plan .sel{color:#afe1ff}
-.ws-steel .lang button[aria-pressed=true]{background:#184f47;color:white}
-.ws-steel .ws-tools #ws-study-action{color:#fff}
 .ws-running #ws-study-action::before{content:"● ";color:#ffc551}
 .ws-tools button:disabled{opacity:.6}
-body.ws-steel .ws-tools button:hover{border-color:#82decb;color:#bcf5e7;background:#253f3c}
-@media(max-width:760px){.ws-steel .cover-image:before{background:linear-gradient(#1b2024,transparent 48%)}}
 @media(prefers-reduced-motion:no-preference){
   .ws-nav details[open]>div,.help-body,.task-detail{backdrop-filter:blur(12px)}
   .ws-nav details[open]>div{background:color-mix(in srgb,var(--ws-bg) 96%,transparent)}

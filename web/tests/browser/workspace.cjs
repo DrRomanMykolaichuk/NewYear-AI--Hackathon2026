@@ -67,11 +67,29 @@ const {makeServer} = require('../s32-manual.test.cjs');
       assert.equal(await page.isVisible('#nav'),false);
       await page.keyboard.press('Escape');
       await page.waitForSelector('#nav:visible');
-      await page.click('#ws-steel');
+      assert.equal(await page.locator('#ws-steel').count(),0);
+      const brightness=selector=>page.locator(selector).first().evaluate(el=>{
+        const rgb=getComputedStyle(el).backgroundColor.match(/\d+/g);
+        return Math.max(...rgb.slice(0,3).map(Number));
+      });
+      assert.ok(await brightness('body')>200);
+      assert.ok(await brightness('#nav')>200);
+      if(!hidden && await page.locator('#decision-lab').count()){
+        const labLink=page.locator('#nav a[href="#decision-lab"]');
+        if(!await labLink.isVisible()) await page.locator('#nav summary').nth(2).click();
+        await labLink.click();
+        assert.ok(await brightness('#decision-lab')<100);
+        assert.ok(await brightness('body')>200);
+        const home=page.locator('#nav a[href="#overview"]');
+        if(!await home.isVisible()) await page.locator('#nav summary').first().click();
+        await home.click();
+        assert.ok(await brightness('body')>200);
+      }
       await page.click('[data-lang=en]');
       await page.getByText('Training',{exact:true}).first().waitFor({state:'attached'});
       assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
       await page.click('#ws-study-action');
+      assert.ok(await brightness('#ws-study')>200);
       await page.evaluate(()=>globalThis.BoardPolish.reset());
       assert.equal(await modal.innerText(),'');
       assert.deepEqual(errors,[]);

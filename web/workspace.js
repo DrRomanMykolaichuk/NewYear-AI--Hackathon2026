@@ -27,7 +27,6 @@
   body.append(dialog);
   const actions = [
     ['compact','Згорнути меню','Collapse menu','☰'],
-    ['steel','Сталева тема','Steel theme','◐'],
     ['focus','Фокус','Focus','◎'],
     ['full','На весь екран','Fullscreen','⛶'],
     ['study-action','Дослідження','Research','∿']
