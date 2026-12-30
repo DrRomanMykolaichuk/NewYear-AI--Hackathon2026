@@ -8,6 +8,7 @@ from psycopg.types.json import Jsonb
 
 from .cluster import DATABASE
 from .permissions import allowed
+from .exercises import exercise_access
 from .validators import InvalidPlan, manual_metrics, validate_manual_source, validate_manual_candidate, calculate_metrics, _same_metric
 
 ROOT = Path(__file__).resolve().parent
@@ -92,6 +93,8 @@ class Store:
                 if previous is not None:
                     if previous["parameters"] != parameters:
                         return {"ok": False, "error": "creation_conflict"}
+                    if not exercise_access(cur, previous["run_id"], actor_ref):
+                        return {"ok": False, "error": "not_found"}
                     return {"ok": True, "run": self._run(cur,previous["run_id"])}
             else:
                 cur.execute("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ")
@@ -143,18 +146,20 @@ class Store:
                 row["result"] = result
         return row
 
-    def get_run(self, run_id):
+    def get_run(self, run_id, actor_ref=None):
         try:
             rid = UUID(str(run_id))
         except (ValueError, TypeError):
             return None
         with self.pg.connect(DATABASE, "reader") as conn, conn.cursor(row_factory=dict_row) as cur:
             cur.execute("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ")
+            if not exercise_access(cur, rid, actor_ref):
+                return None
             return self._run(cur,rid)
 
 
     @staticmethod
-    def _manual_state(cur, run_id, actor_role, lock=False):
+    def _manual_state(cur, run_id, actor_role, lock=False, actor_ref=None):
         if not allowed("manual", actor_role):
             return None, "forbidden"
         try:
@@ -169,7 +174,7 @@ class Store:
         if lock:
             query += " FOR UPDATE OF r, d"
         state = cur.execute(query, (rid,)).fetchone()
-        if state is None:
+        if state is None or not exercise_access(cur, rid, actor_ref):
             return None, "not_found"
         if state["status"] != "open":
             return None, "finished"
@@ -267,7 +272,7 @@ class Store:
 
 
     @staticmethod
-    def _dialogue_access(cur, run_id, actor_role, lock=False):
+    def _dialogue_access(cur, run_id, actor_role, lock=False, actor_ref=None):
         if not allowed("dialogue", actor_role):
             return None, "forbidden"
         try:
@@ -283,7 +288,7 @@ class Store:
         if lock:
             query += " FOR UPDATE OF r, d"
         state = cur.execute(query, (rid,)).fetchone()
-        if state is None:
+        if state is None or not exercise_access(cur, rid, actor_ref):
             return None, "not_found"
         if state["mode"] == "human_first" and not state["fixed"]:
             return None, "manual_required"
@@ -408,7 +413,7 @@ class Store:
         with self.pg.connect(DATABASE) as conn, conn.cursor(row_factory=dict_row) as cur:
             state = cur.execute("SELECT revision,status,mode FROM runs WHERE run_id=%s FOR UPDATE",
                                 (rid,)).fetchone()
-            if state is None:
+            if state is None or not exercise_access(cur, rid, None):
                 return {"ok": False, "error": "not_found"}
             fixed = cur.execute("SELECT fixed FROM manual_drafts WHERE run_id=%s", (rid,)).fetchone()["fixed"]
             if state["mode"] == "human_first" and not fixed:
@@ -449,7 +454,7 @@ class Store:
             return {"ok": False, "error": "not_found"}
         with self.pg.connect(DATABASE) as conn, conn.cursor(row_factory=dict_row) as cur:
             state = cur.execute("SELECT revision,status,mode,scenario_snapshot FROM runs WHERE run_id=%s FOR UPDATE", (rid,)).fetchone()
-            if state is None:
+            if state is None or not exercise_access(cur, rid, None):
                 return {"ok": False, "error": "not_found"}
             fixed = cur.execute("SELECT fixed FROM manual_drafts WHERE run_id=%s", (rid,)).fetchone()["fixed"]
             if state["mode"] == "human_first" and not fixed:
@@ -499,6 +504,6 @@ class Store:
             cur.execute("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ")
             row = cur.execute("SELECT run_id FROM run_creations WHERE actor_ref=%s AND creation_id=%s",
                               (actor_ref,key)).fetchone()
-            if row is None:
+            if row is None or not exercise_access(cur, row["run_id"], actor_ref):
                 return {"ok": False, "error": "not_found"}
             return {"ok": True, "run": self._run(cur,row["run_id"])}
