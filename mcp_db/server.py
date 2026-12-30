@@ -27,9 +27,14 @@ def build_server(store: Store) -> FastMCP:
         return {"ok": True, "scenario": scenario} if scenario is not None else {"ok": False, "error": "not_found"}
 
     @mcp.tool()
-    def create_run(scenario_id: str, rules_version: str, proposals: list[dict[str, Any]], actor_role: str, mode: str = "standard", creation_id: str | None = None, actor_ref: str | None = None) -> dict[str, Any]:
+    def create_run(scenario_id: str, rules_version: str, proposals: list[dict[str, Any]], actor_role: str, mode: str = "standard", creation_id: str | None = None, actor_ref: str | None = None, exercise_id: str | None = None) -> dict[str, Any]:
         """Validate initial A/B proposals and persist an independent run."""
-        return store.create_run(scenario_id, rules_version, proposals, actor_role, validate_initial_plans, mode=mode, creation_id=creation_id, actor_ref=actor_ref)
+        return store.create_run(scenario_id, rules_version, proposals, actor_role, validate_initial_plans, mode=mode, creation_id=creation_id, actor_ref=actor_ref, exercise_id=exercise_id)
+
+    @mcp.tool()
+    def get_exercise_conditions(exercise_id: str, actor_ref: str, actor_role: str) -> dict[str, Any]:
+        """Read assigned private conditions for a trusted authenticated actor."""
+        return store.get_exercise_conditions(exercise_id, actor_ref, actor_role)
 
     @mcp.tool()
     def get_creation(creation_id: str, actor_ref: str, actor_role: str) -> dict[str, Any]:
