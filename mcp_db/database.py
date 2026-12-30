@@ -738,9 +738,6 @@ class Store:
             state,error = self._event_parent(cur,rid,expected_revision,event_code,actor_ref,lock=True)
             if error:
                 return {"ok":False,"error":error}
-            # Controlled children need inherited owner enforcement before activation.
-            if cur.execute("SELECT 1 FROM exercise_assignments WHERE run_id=%s",(rid,)).fetchone():
-                return {"ok":False,"error":"forbidden"}
             try:
                 scenario,changes = apply_event(state["scenario_snapshot"],event_code)
             except InvalidPlan as exc:
