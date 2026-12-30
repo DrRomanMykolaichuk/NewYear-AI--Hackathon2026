@@ -710,7 +710,7 @@ class Store:
             if previous is not None:
                 if previous["parameters"] != parameters:
                     return {"ok":False,"error":"creation_conflict"}
-                if not exercise_access(cur,rid,actor_ref):
+                if not exercise_access(cur,rid,actor_ref) or not exercise_access(cur,previous["run_id"],actor_ref):
                     return {"ok":False,"error":"not_found"}
                 return {"ok":True,"run":self._run(cur,previous["run_id"])}
             state,error = self._event_parent(cur,rid,expected_revision,event_code,actor_ref,lock=True)
@@ -750,3 +750,23 @@ class Store:
             cur.execute("INSERT INTO run_creations (actor_ref,creation_id,parameters,run_id) VALUES (%s,%s,%s,%s)",
                         (actor_ref,key,Jsonb(parameters),child))
             return {"ok":True,"run":self._run(cur,child)}
+
+
+    def get_event(self, run_id, actor_ref, actor_role):
+        """Return only an applied event, never a planned exercise event."""
+        if actor_role not in ("head","education","research") or not isinstance(actor_ref,str) or not actor_ref.strip():
+            return {"ok":False,"error":"forbidden"}
+        try:
+            rid = UUID(str(run_id))
+        except (ValueError,TypeError):
+            return {"ok":False,"error":"not_found"}
+        with self.pg.connect(DATABASE,"reader") as conn, conn.cursor(row_factory=dict_row) as cur:
+            cur.execute("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ")
+            row = cur.execute("""SELECT parent_run_id,child_run_id,event_code,event_version,changes
+                FROM run_events WHERE parent_run_id=%s OR child_run_id=%s""",(rid,rid)).fetchone()
+            if row is None or not all(exercise_access(cur,row[k],actor_ref)
+                                      for k in ("parent_run_id","child_run_id")):
+                return {"ok":False,"error":"not_found"}
+            for k in ("parent_run_id","child_run_id"):
+                row[k] = str(row[k])
+            return {"ok":True,"event":row}
