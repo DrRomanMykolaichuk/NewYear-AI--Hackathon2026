@@ -94,6 +94,12 @@ class Task(Model):
     priority: bool
 
 
+URGENT_TASK = Task(
+    id="X1", title="Підготувати термінову довідку", area="teaching",
+    hours=2, cost=1, eligible=["P2", "P3"], due=1, priority=True,
+)
+
+
 class Scenario(CatalogItem):
     budget: Number
     windows: list[Number]
@@ -113,6 +119,11 @@ class Scenario(CatalogItem):
         if len({t.id for t in self.tasks}) != len(self.tasks):
             raise ValueError("Duplicate task")
         required = {tid for group in GROUPS[self.id].values() for tid in group}
+        if any(t.id == "X1" for t in self.tasks):
+            first = next((t for t in self.tasks if t.area == "teaching"), None)
+            if self.id != "grant-01" or first != URGENT_TASK:
+                raise ValueError("Unexpected X1 definition or order")
+            required.add("X1")
         if required and {t.id for t in self.tasks if t.priority} != required:
             raise ValueError("Incomplete or unexpected priority group")
         for t in self.tasks:

@@ -26,7 +26,7 @@ SESSION_TTL = 4 * 60 * 60
 MAX_REVIEW = 24 * 60 * 60
 COOKIE = dict(path="/", secure=True, httponly=True, samesite="lax")
 AUTH_PATHS = {"/auth/login", "/auth/callback"}
-PRIVATE = re.compile(r"/api/v2/runs/[^/]+/(manual|chat|turns)(?:/.*)?")
+PRIVATE = re.compile(r"/api/v2/runs/[^/]+/(manual|chat|turns|events)(?:/.*)?")
 RECOMMEND = re.compile(r"/api/v2/runs/[^/]+/recommendation/?")
 
 
