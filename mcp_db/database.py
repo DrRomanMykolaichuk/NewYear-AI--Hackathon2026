@@ -207,6 +207,18 @@ class Store:
 
     def save_manual_draft(self, run_id, actor_role, expected_revision,
                           expected_draft_revision, source, assignments):
+        if not allowed("manual", actor_role):
+            return {"ok": False, "error": "forbidden"}
+        if (type(expected_revision) is not int or expected_revision < 0
+                or type(expected_draft_revision) is not int or expected_draft_revision < 0
+                or source not in ("blank", "A", "B")
+                or not isinstance(assignments, list)):
+            return {"ok": False, "error": "invalid_input"}
+        for item in assignments:
+            if (not isinstance(item, dict) or set(item) != {"task_id", "staff_id", "window"}
+                    or not isinstance(item["task_id"], str) or not isinstance(item["staff_id"], str)
+                    or type(item["window"]) is not int or item["window"] < 0):
+                return {"ok": False, "error": "invalid_input"}
         with self.pg.connect(DATABASE) as conn, conn.cursor(row_factory=dict_row) as cur:
             state, error = self._manual_state(cur, run_id, actor_role, lock=True)
             if not error:
