@@ -36,6 +36,9 @@ def forward(flag):
                     sys.stdout.buffer.flush()
                     if final:
                         break
+                else:
+                    # Передати EOF клієнту, якщо тестовий сервер зупинився раніше.
+                    return
         finally:
             # Закриваємо канал реального MCP і чекаємо зупинки його PostgreSQL
             # до розриву каналу клієнта, щоб наступне читання могло стартувати.

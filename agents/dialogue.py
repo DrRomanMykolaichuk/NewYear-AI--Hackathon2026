@@ -10,6 +10,7 @@ from pydantic import Field, field_validator
 from .evaluation import InvalidPlan, validate_plan
 from .exchanges import Offer, changes, find_offer, positions, revise, score
 from .gateway import ToolError
+from .poll import PEOPLE, Position, positions_for_poll
 from .intents import POLL, Intent, parse, task_ids
 from .models import Input, Model, Negotiation, Number, Plan, Run, Scenario
 
@@ -155,6 +156,7 @@ class Turn:
     state: Dialogue
     replies: list[dict] = field(default_factory=list)
     candidate: Plan | None = None
+    poll: dict[str, Position] = field(default_factory=dict)
 
     def say(self, text, author="coordinator", kind="answer", offer=None):
         self.replies.append(dict(author=author, recipient="head", text=text, kind=kind, offer_id=offer, source="rules"))
@@ -313,7 +315,7 @@ def opening(turn: Turn, text: str, plans: list[Plan]):
     best = recommended(plans)
     if POLL.search(text.casefold()):
         tip = ("Щоб запитати команду, спочатку виберіть спільну основу. "
-               "Напишіть «Обираю A» або «Обираю B», потім оберіть співробітника.")
+               "Напишіть «Обираю A» або «Обираю B», потім запитайте «Хто підтримує варіант?».")
     else:
         tip = f"Рекомендую основу {best.plan_id}. {score(best)} Напишіть «Обираю A» або «Обираю B»."
     if last == tip:
@@ -367,6 +369,15 @@ def respond(run: Run, previous: Dialogue, body: Submission) -> Turn:
             n.status = "discussing"
         base = run.proposals[0 if n.base_plan_id == "A" else 1]
     plan = d.working_plan or base
+    if intent.action == "poll":
+        opinions = positions_for_poll(s, plan)
+        if recipient == "all":
+            turn.poll = opinions
+            for pid in PEOPLE:
+                turn.say(opinions[pid].rules(), pid)
+        else:
+            turn.say(opinions[recipient].rules(), recipient)
+        return turn
     if intent.action in ("accept", "reject"):
         turn.decide(s, base, intent)
     elif intent.action == "close":
@@ -382,9 +393,10 @@ def respond(run: Run, previous: Dialogue, body: Submission) -> Turn:
         if recipient == "all" and focus and focus in positions(plan):
             recipient = positions(plan)[focus].staff_id
         if recipient != "all":
-            turn.say(explain(s, plan, recipient, focus), recipient)
+            answer = explain(s, plan, recipient, focus)
             if d.pending and recipient in d.pending.required:
-                turn.say("За умовами обміну. " + reason_for_consent(s, plan, recipient, d.pending), recipient)
+                answer += " За умовами обміну. " + reason_for_consent(s, plan, recipient, d.pending)
+            turn.say(answer, recipient)
         else:
             late = ", ".join(plan.metrics.late) or "немає"
             turn.say(f"Основа {base.plan_id}. {score(plan)} Запізнення — {late}." + conflict(s, plan))

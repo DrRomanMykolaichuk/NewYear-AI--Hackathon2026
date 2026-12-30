@@ -17,12 +17,13 @@ from agents.tests.test_shared import (
 )
 
 
-class ThreeSessions(unittest.IsolatedAsyncioTestCase):
+class Sessions:
     async def asyncSetUp(self):
         home = self.enterContext(tempfile.TemporaryDirectory(prefix="agents-s5-"))
         params = server_parameters()
         params.env["DEPARTMENT_PG_HOME"] = str(Path(home) / "pg")
         tools = StdioTools(params, timeout=60)
+        self.tools = tools
         self.now = 0
         identity = Identity()
         access = SharedAccess(SETTINGS, clock=lambda: self.now,
@@ -48,6 +49,8 @@ class ThreeSessions(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(rows[0], rows[2])
         return rows[0]
 
+
+class ThreeSessions(Sessions, unittest.IsolatedAsyncioTestCase):
     async def test_shared_manual_chat_and_visibility(self):
         data = {"scenario_id": "grant-01", "mode": "human_first"}
         for client in self.clients[1:]:
