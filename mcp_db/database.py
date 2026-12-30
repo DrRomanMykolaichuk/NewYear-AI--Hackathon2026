@@ -685,3 +685,68 @@ class Store:
             except InvalidPlan as exc:
                 return {"ok":False,"error":str(exc)}
             return {"ok":True,"scenario":scenario,"event_version":EVENT_VERSION,"changes":changes}
+
+
+    def create_event_run(self, run_id, expected_revision, event_code, actor_ref,
+                         actor_role, creation_id, event_version, proposals, validate):
+        """Create the child, link and recovery key in one transaction."""
+        if actor_role != "head" or not isinstance(actor_ref,str) or not actor_ref.strip():
+            return {"ok":False,"error":"forbidden"}
+        try:
+            rid, key = UUID(str(run_id)), UUID(str(creation_id))
+        except (ValueError,TypeError):
+            return {"ok":False,"error":"invalid_input"}
+        if event_version != EVENT_VERSION or event_code not in EVENT_CODES:
+            return {"ok":False,"error":"invalid_event"}
+        if type(expected_revision) is not int or expected_revision < 0:
+            return {"ok":False,"error":"invalid_input"}
+        parameters = {"operation":"event","parent_run_id":str(rid),
+                      "event_code":event_code,"event_version":event_version}
+        with self.pg.connect(DATABASE) as conn, conn.cursor(row_factory=dict_row) as cur:
+            cur.execute("SELECT pg_advisory_xact_lock(hashtextextended(%s, 0))",
+                        (json.dumps([actor_ref,str(key)]),))
+            previous = cur.execute("SELECT parameters,run_id FROM run_creations WHERE actor_ref=%s AND creation_id=%s",
+                                   (actor_ref,key)).fetchone()
+            if previous is not None:
+                if previous["parameters"] != parameters:
+                    return {"ok":False,"error":"creation_conflict"}
+                if not exercise_access(cur,rid,actor_ref):
+                    return {"ok":False,"error":"not_found"}
+                return {"ok":True,"run":self._run(cur,previous["run_id"])}
+            state,error = self._event_parent(cur,rid,expected_revision,event_code,actor_ref,lock=True)
+            if error:
+                return {"ok":False,"error":error}
+            # Controlled children need inherited owner enforcement before activation.
+            if cur.execute("SELECT 1 FROM exercise_assignments WHERE run_id=%s",(rid,)).fetchone():
+                return {"ok":False,"error":"forbidden"}
+            try:
+                scenario,changes = apply_event(state["scenario_snapshot"],event_code)
+            except InvalidPlan as exc:
+                return {"ok":False,"error":str(exc)}
+            rules = cur.execute("SELECT rules_version FROM runs WHERE run_id=%s",(rid,)).fetchone()["rules_version"]
+            error = validate(scenario,rules,proposals)
+            if error:
+                return {"ok":False,"error":error}
+            profile = cur.execute("SELECT weights,formula_version FROM run_weights WHERE run_id=%s",(rid,)).fetchone()
+            weights = profile["weights"] if profile else dict(DEFAULT_WEIGHTS)
+            try:
+                for plan in proposals:
+                    score_plan(scenario,plan["assignments"],weights)
+            except InvalidPlan as exc:
+                return {"ok":False,"error":str(exc)}
+            child = uuid4()
+            cur.execute("INSERT INTO runs (run_id,scenario_snapshot,rules_version,mode) VALUES (%s,%s,%s,%s)",
+                        (child,Jsonb(scenario),rules,state["mode"]))
+            if profile is not None:
+                cur.execute("INSERT INTO run_weights (run_id,formula_version,weights) VALUES (%s,%s,%s)",
+                            (child,profile["formula_version"],Jsonb(weights)))
+            for plan in proposals:
+                cur.execute("INSERT INTO plans VALUES (%s,%s,%s)",(child,plan["plan_id"],Jsonb(plan)))
+            negotiation = {"base_plan_id":None,"status":"ready","summary":"","accepted_count":0}
+            cur.execute("INSERT INTO dialogue (run_id,negotiation) VALUES (%s,%s)",(child,Jsonb(negotiation)))
+            cur.execute("INSERT INTO manual_drafts (run_id) VALUES (%s)",(child,))
+            cur.execute("""INSERT INTO run_events (parent_run_id,child_run_id,event_code,event_version,changes)
+                           VALUES (%s,%s,%s,%s,%s)""",(rid,child,event_code,event_version,Jsonb(changes)))
+            cur.execute("INSERT INTO run_creations (actor_ref,creation_id,parameters,run_id) VALUES (%s,%s,%s,%s)",
+                        (actor_ref,key,Jsonb(parameters),child))
+            return {"ok":True,"run":self._run(cur,child)}
