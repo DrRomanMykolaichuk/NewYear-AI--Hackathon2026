@@ -3,6 +3,7 @@ import tempfile
 import unittest
 from pathlib import Path
 from concurrent.futures import ThreadPoolExecutor
+from contextlib import contextmanager
 from threading import Barrier
 from unittest.mock import patch
 from mcp_db.cluster import running_cluster
@@ -11,13 +12,23 @@ from mcp_db.validators import validate_initial_plans
 from test_manual import reference
 
 
-def race(operation):
+def race(pg, operation):
     barrier = Barrier(8)
-    def invoke(_):
-        barrier.wait(timeout=20)
-        return operation()
-    with ThreadPoolExecutor(max_workers=8) as pool:
-        return list(pool.map(invoke, range(8)))
+    connect = pg.connect
+    backends = set()
+
+    @contextmanager
+    def synchronized(*args, **kwargs):
+        with connect(*args, **kwargs) as conn:
+            backends.add(conn.info.backend_pid)
+            barrier.wait(timeout=20)
+            yield conn
+
+    with patch.object(pg, "connect", synchronized), ThreadPoolExecutor(max_workers=8) as pool:
+        results = list(pool.map(lambda _: operation(), range(8)))
+    if len(backends) != 8:
+        raise AssertionError("Expected eight simultaneous PostgreSQL connections")
+    return results
 
 
 class AtomicityTests(unittest.TestCase):
@@ -34,7 +45,7 @@ class AtomicityTests(unittest.TestCase):
                             validate_initial_plans,mode="human_first")["run"]
                         rid = run["run_id"]
                         assignments = plans[0]["assignments"]
-                        saved = race(lambda: store.save_manual_draft(
+                        saved = race(pg, lambda: store.save_manual_draft(
                             rid,"head",0,0,"blank",assignments))
                         self.assertEqual(sum(r["ok"] for r in saved),1)
                         self.assertEqual([r["error"] for r in saved if not r["ok"]],
@@ -50,7 +61,7 @@ class AtomicityTests(unittest.TestCase):
                                 finalize()
                         self.assertEqual(store.get_run(rid),run)
                         self.assertEqual(store.get_manual_draft(rid,"head")["draft"],draft)
-                        results = race(finalize)
+                        results = race(pg, finalize)
                         self.assertEqual(sum(r["ok"] for r in results),1)
                         self.assertEqual(sum(not r["ok"] for r in results),7)
                         final = store.get_run(rid)
