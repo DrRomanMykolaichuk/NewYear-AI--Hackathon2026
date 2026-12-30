@@ -10,7 +10,7 @@ from pydantic import Field, field_validator
 from .evaluation import InvalidPlan, validate_plan
 from .exchanges import Offer, changes, find_offer, positions, revise, score
 from .gateway import ToolError
-from .intents import Intent, parse
+from .intents import POLL, Intent, parse, task_ids
 from .models import Input, Model, Negotiation, Number, Plan, Run, Scenario
 
 Recipient = Literal["all", "P1", "P2", "P3", "P4", "P5"]
@@ -40,6 +40,7 @@ class Message(Model):
     created_at: str
     kind: str
     offer_id: str | None
+    source: Literal["rules", "local_model", "fallback"] | None = None
 
 
 class Dialogue(Model):
@@ -156,7 +157,7 @@ class Turn:
     candidate: Plan | None = None
 
     def say(self, text, author="coordinator", kind="answer", offer=None):
-        self.replies.append(dict(author=author, recipient="head", text=text, kind=kind, offer_id=offer))
+        self.replies.append(dict(author=author, recipient="head", text=text, kind=kind, offer_id=offer, source="rules"))
 
     def arguments(self, body: Submission) -> dict:
         state = self.state.model_dump(mode="json", include={"working_plan", "negotiation", "pending"})
@@ -250,11 +251,95 @@ class Turn:
         d.negotiation.status = "awaiting_confirmation"
 
 
+def previous_task(dialogue: Dialogue, recipient: str) -> str | None:
+    """Лише неперервна серія запитань одному адресату з тієї самої спроби."""
+    if recipient == "all":
+        return None
+    answered = False
+    for msg in reversed(dialogue.messages):
+        if msg.author != "head":
+            if msg.author != recipient or msg.kind != "answer":
+                return None
+            answered = True
+            continue
+        if not answered or msg.recipient != recipient:
+            return None
+        intent = parse(msg.text)
+        if intent.action == "follow_up":
+            answered = False
+            continue
+        if intent.action == "facts" and len(task_ids(msg.text)) == 1:
+            return intent.focus
+        return None
+    return None
+
+
+def first_deadline(scenario: Scenario, plan: Plan, person: str, focus: str) -> str:
+    task = next(t for t in scenario.tasks if t.id == focus)
+    member = next(p for p in scenario.staff if p.id == person)
+    assigned = positions(plan).get(focus)
+    if person not in task.eligible:
+        return f"Не можу взяти {focus} до першого строку. Немає допуску."
+    if assigned and (assigned.staff_id, assigned.window) == (person, 1):
+        return f"Так, {focus} уже в моєму першому вікні. Маю допуск, на роботу відведено {task.hours} год."
+    free = member.capacity["1"] - plan.metrics.hours[person]["1"]
+    if free < task.hours:
+        return (f"Маю допуск до {focus}, але до першого строку вільно {free} год. "
+                f"Потрібно {task.hours} год, спершу треба звільнити час.")
+    if not assigned and plan.metrics.spent + task.cost > scenario.budget:
+        return f"Маю допуск до {focus} та {free} год у першому вікні, але бракує бюджету."
+    return (f"Так, до першого строку встигаю. Маю допуск до {focus}. "
+            f"Вільний час на вікно 1 — {free} год, потрібно {task.hours} год. "
+            "Поки що розподіл не змінився.")
+
+
+def conflict(s: Scenario, plan: Plan) -> str:
+    """Які роботи займають час виконавців запізнілих завдань у першому вікні."""
+    by_id = positions(plan)
+    tasks = {t.id: t for t in s.tasks}
+    capacity = {p.id: p.capacity["1"] for p in s.staff}
+    pairs = []
+    for task in plan.metrics.late:
+        person = by_id[task].staff_id
+        occupied = [a.task_id for a in plan.assignments if a.staff_id == person and a.window == 1]
+        if (tasks[task].due == 1 and occupied
+                and capacity[person] - plan.metrics.hours[person]["1"] < tasks[task].hours):
+            pairs.append(f"{person} виконує {', '.join(occupied)}, бракує часу на {task}")
+    return " У першому вікні " + ", а ".join(pairs) + "." if pairs else ""
+
+
+def opening(turn: Turn, text: str, plans: list[Plan]):
+    last = turn.state.messages[-1].text if turn.state.messages else None
+    best = recommended(plans)
+    if POLL.search(text.casefold()):
+        tip = ("Щоб запитати команду, спочатку виберіть спільну основу. "
+               "Напишіть «Обираю A» або «Обираю B», потім оберіть співробітника.")
+    else:
+        tip = f"Рекомендую основу {best.plan_id}. {score(best)} Напишіть «Обираю A» або «Обираю B»."
+    if last == tip:
+        tip = f"Поки що бракує вибору плану. Почніть окремим повідомленням «Обираю {best.plan_id}»."
+    turn.say(tip, kind="clarify")
+
+
 def respond(run: Run, previous: Dialogue, body: Submission) -> Turn:
     d = previous.model_copy(deep=True)
     turn = Turn(d)
     n, s = d.negotiation, run.scenario
     intent = parse(body.text)
+    if intent.action == "example":
+        turn.say("Це приклад. Виберіть «Вставити приклад», перевірте текст без лапок і надішліть його.",
+                 kind="clarify")
+        return turn
+    if intent.action == "ambiguous":
+        turn.say("Вкажіть одну основу окремим повідомленням — «Обираю A» або «Обираю B».", kind="clarify")
+        return turn
+    if intent.action == "follow_up":
+        focus = previous_task(d, body.recipient)
+        if not focus or not d.working_plan:
+            turn.say("Уточніть код завдання та адресата, щоб перевірити перший строк.", kind="clarify")
+            return turn
+        turn.say(first_deadline(s, d.working_plan, body.recipient, focus), body.recipient)
+        return turn
     recipient = intent.person if intent.action == "facts" and body.recipient == "all" else body.recipient
     recipient = recipient or "all"
     staff = {p.id for p in s.staff}
@@ -270,9 +355,7 @@ def respond(run: Run, previous: Dialogue, body: Submission) -> Turn:
             return turn
     else:
         if not n.base_plan_id and not intent.base:
-            best = recommended(run.proposals)
-            turn.say(f"Рекомендую основу {best.plan_id}. {score(best)} Напишіть «Обираю A» або «Обираю B».",
-                     kind="clarify")
+            opening(turn, body.text, run.proposals)
             return turn
         if intent.base and intent.base != n.base_plan_id:
             if n.base_plan_id is not None:
@@ -304,7 +387,7 @@ def respond(run: Run, previous: Dialogue, body: Submission) -> Turn:
                 turn.say("За умовами обміну. " + reason_for_consent(s, plan, recipient, d.pending), recipient)
         else:
             late = ", ".join(plan.metrics.late) or "немає"
-            turn.say(f"Основа {base.plan_id}. {score(plan)} Запізнення — {late}.")
+            turn.say(f"Основа {base.plan_id}. {score(plan)} Запізнення — {late}." + conflict(s, plan))
         if intent.base and intent.action == "facts" and plan.metrics.late and not week and not d.pending:
             turn.propose(s, intent, recipient)
     return turn

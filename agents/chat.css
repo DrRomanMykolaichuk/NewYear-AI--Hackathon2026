@@ -75,3 +75,6 @@ button:disabled { opacity:.55; cursor:wait }
   .actions small { font-size:.76rem }
   #send { padding:8px 12px }
 }
+
+#insert-example { margin:4px 0; font-size:.82rem; padding:5px 8px }
+#insert-example:disabled { cursor:default }

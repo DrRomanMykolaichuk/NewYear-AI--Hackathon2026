@@ -28,6 +28,8 @@ function controls() {
   const wasDisabled = recipient.disabled;
   id("send").disabled = busy || needsRead || closed() || !input.value.trim();
   id("refresh").disabled = busy;
+  id("insert-example").hidden = !dialogue || !!dialogue.negotiation.base_plan_id;
+  id("insert-example").disabled = busy || needsRead || !!input.value.trim();
   input.disabled = recipient.disabled = busy || !dialogue || closed();
   id("compose").hidden = closed();
   id("closed").hidden = !closed();
@@ -94,18 +96,29 @@ function context() {
     card.append(node("p","Вибір у чаті не змінить опубліковані плани."));
   }
 }
+function exampleText() {
+  if (run.scenario.id === "week-01") return "P4, чому відмовилися від R3?";
+  if (run.scenario.id === "grant-01") return "Беремо за основу A. Чому грант не встигає?";
+  return "Обираю B. Як прискорити N1 без затримки S1?";
+}
+id("insert-example").onclick = () => {
+  if (revoked || !run || input.disabled || input.value.trim()) return;
+  input.value = exampleText();
+  controls();
+  input.focus();
+};
+const sources = {rules:"За правилами", local_model:"Локальна модель", fallback:"Резервна відповідь за правилами"};
 function render() {
   context();
   thread.replaceChildren();
   if (!dialogue.messages.length) {
-    const hint = run.scenario.id === "week-01" ? "P4, чому відмовилися від R3?" :
-      run.scenario.id === "grant-01" ? "Беремо за основу A. Чому грант не встигає?" :
-      "Обираю B. Як прискорити N1 без затримки S1?";
-    thread.append(node("h2","Почніть із запитання"), node("p","Наприклад, «" + hint + "»"));
+    thread.append(node("h2","Приклад запитання"), node("p",exampleText()),
+      node("small","Вставте приклад, відредагуйте та надішліть, коли будете готові."));
   }
   for (const m of dialogue.messages) {
     const row = node("article", "", m.author + " " + m.kind);
-    const to = m.author === "head" ? " → " + labels[m.recipient] : "";
+    const to = m.author === "head" ? " → " + labels[m.recipient] :
+      " · " + (sources[m.source] || "Джерело не зафіксовано");
     row.append(node("small",m.seq + " · " + labels[m.author] + to),node("p",m.text));
     thread.append(row);
   }
