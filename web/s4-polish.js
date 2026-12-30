@@ -56,7 +56,8 @@
    if(next.run.my_role==="head"&&x?.local&&x.metrics){const a=doc.querySelectorAll("#manual-board .d-metrics .metric");for(const [i,v] of meterValues(s,x.metrics).entries())attachMeter(a[i],"draft:"+v.id,v.n,v.d)}
    for(const el of doc.querySelectorAll(".metric > small:first-child,.chart-card > h3")){const match=defs.find(([labels])=>labels.includes(el.textContent.trim()));if(match)help(el,match[1][next.lang==="en"?1:0])}
    if(selected)details();
+   globalThis.DepartmentWorkspace?.show(next.run,next.plan,next.lang);
  }
- function reset(){closeDetails(false);history.clear();runId=null;ctx=null}
+ function reset(){globalThis.DepartmentWorkspace?.reset();closeDetails(false);history.clear();runId=null;ctx=null}
  globalThis.BoardPolish={apply,reset,ratio,meterValues};
 })();
