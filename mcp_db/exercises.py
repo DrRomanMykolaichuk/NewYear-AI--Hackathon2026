@@ -54,7 +54,9 @@ def bind_assignment(cur, exercise_id, actor_ref, run_id):
 def exercise_access(cur, run_id, actor_ref):
     """Ordinary runs retain shared access; assigned runs require owner binding."""
     row = cur.execute(
-        "SELECT actor_ref FROM exercise_assignments WHERE run_id=%s",
-        (run_id,),
+        """SELECT actor_ref FROM exercise_assignments WHERE run_id=%s
+        UNION ALL SELECT a.actor_ref FROM exercise_assignments a
+        JOIN run_events e ON e.parent_run_id=a.run_id WHERE e.child_run_id=%s""",
+        (run_id,run_id),
     ).fetchone()
     return row is None or row["actor_ref"] == actor_ref

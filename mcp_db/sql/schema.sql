@@ -219,3 +219,32 @@ CREATE TABLE IF NOT EXISTS run_weights (
 -- Instructor-defined profiles are private and must not be overridden by clients.
 ALTER TABLE exercise_assignments ADD COLUMN IF NOT EXISTS scoring_weights jsonb;
 -- Applicability of criteria and assignment profile equality are checked by Store.
+
+-- S6.3: one non-cumulative event per parent run.
+CREATE TABLE IF NOT EXISTS run_events (
+    parent_run_id uuid PRIMARY KEY REFERENCES runs(run_id),
+    child_run_id uuid NOT NULL UNIQUE REFERENCES runs(run_id),
+    event_code text NOT NULL CHECK (event_code IN
+        ('alert','outage','absence','budget_cut','urgent_task')),
+    event_version text NOT NULL CHECK (length(btrim(event_version)) > 0),
+    changes jsonb NOT NULL CHECK (jsonb_typeof(changes) = 'object'),
+    created_at timestamptz NOT NULL DEFAULT now(),
+    CHECK (parent_run_id <> child_run_id)
+);
+-- Private instructor-selected event; never expose before application.
+ALTER TABLE exercise_assignments ADD COLUMN IF NOT EXISTS planned_event text
+    CHECK (planned_event IN ('alert','outage','absence','budget_cut','urgent_task'));
+-- Store must lock the parent, reject chained events, enforce exercise ownership,
+-- and persist the child, event link and run_creations key in one transaction.
+
+-- Only public assignments at the time of the event. NULL means an older
+-- installation without a verifiable baseline. Never invent a snapshot on read.
+ALTER TABLE run_events ADD COLUMN IF NOT EXISTS baseline jsonb
+    CHECK (jsonb_typeof(baseline) = 'object');
+
+CREATE TABLE IF NOT EXISTS event_exposures (
+    child_run_id uuid NOT NULL REFERENCES run_events(child_run_id),
+    stage text NOT NULL CHECK (stage IN ('conditions','plans_visible','manual_fixed')),
+    recorded_at timestamptz NOT NULL DEFAULT now(),
+    PRIMARY KEY (child_run_id, stage)
+);

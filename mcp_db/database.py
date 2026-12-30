@@ -9,6 +9,7 @@ from psycopg.types.json import Jsonb
 from .cluster import DATABASE
 from .permissions import allowed
 from .scoring import DEFAULT_WEIGHTS, score_plan
+from .events import apply_event, EVENT_VERSION, EVENT_CODES
 from .exercises import exercise_access, lock_assignment, bind_assignment, record_exposure
 from .validators import InvalidPlan, manual_metrics, validate_manual_source, validate_manual_candidate, calculate_metrics, _same_metric
 
@@ -331,6 +332,13 @@ class Store:
             if assignment is not None:
                 record_exposure(cur, assignment["exercise_id"], actor_ref, "manual_fixed")
                 record_exposure(cur, assignment["exercise_id"], actor_ref, "plans_visible")
+            else:
+                cur.execute("""INSERT INTO event_exposures (child_run_id,stage)
+                    SELECT e.child_run_id,s.stage FROM run_events e
+                    JOIN exercise_assignments a ON a.run_id=e.parent_run_id
+                    CROSS JOIN (VALUES ('manual_fixed'),('plans_visible')) AS s(stage)
+                    WHERE e.child_run_id=%s AND a.actor_ref=%s ON CONFLICT DO NOTHING""",
+                            (rid, actor_ref))
             cur.execute("UPDATE runs SET revision=revision+1 WHERE run_id=%s", (rid,))
             return {"ok": True, "run": self._run(cur, rid)}
 
@@ -627,11 +635,183 @@ class Store:
                     return {"ok": False, "error": str(exc)}
                 plans.append({"plan_id": plan["plan_id"],
                               "assignments": plan["assignments"], "metrics": metrics})
+            event = cur.execute("""SELECT parent_run_id,child_run_id,event_code,event_version,changes
+                FROM run_events WHERE parent_run_id=%s OR child_run_id=%s""",(rid,rid)).fetchone()
+            baseline = None
+            adaptation = []
+            if event is not None:
+                if not all(exercise_access(cur,event[k],actor_ref) for k in ("parent_run_id","child_run_id")):
+                    return {"ok":False,"error":"not_found"}
+                if event["child_run_id"] == rid:
+                    baseline = cur.execute(
+                        "SELECT baseline FROM run_events WHERE child_run_id=%s", (rid,)
+                    ).fetchone()["baseline"]
+                    if baseline is not None:
+                        from .adaptation import compare_adaptation
+                        original = {p["plan_id"]:p for p in baseline["plans"]}
+                        for plan in plans:
+                            pid = plan["plan_id"]
+                            if pid in original:
+                                try:
+                                    result = compare_adaptation(baseline["scenario"],run["scenario"],
+                                        original[pid]["assignments"],plan["assignments"],weights)
+                                except InvalidPlan as exc:
+                                    return {"ok":False,"error":str(exc)}
+                                adaptation.append({"plan_id":pid,**result})
+                for k in ("parent_run_id","child_run_id"):
+                    event[k] = str(event[k])
             return {"ok": True, "context": {
                 "run_id": run["run_id"], "revision": run["revision"],
                 "scenario": run["scenario"], "status": run["status"],
                 "formula_version": profile["formula_version"] if profile else "score-v1",
                 "weights": weights, "retrospective": profile is None,
-                "plans": plans, "event": None,
+                "plans": plans, "event": event, "adaptation": adaptation, "baseline": baseline,
                 "approved_plan_id": run["result"]["plan_id"] if run["result"] else None,
             }}
+
+
+    def _event_parent(self, cur, rid, expected_revision, event_code, actor_ref, lock=False):
+        """Shared preconditions for preview and transactional creation."""
+        if event_code not in EVENT_CODES:
+            return None, "invalid_event"
+        if type(expected_revision) is not int or expected_revision < 0:
+            return None, "invalid_input"
+        state = cur.execute(
+            "SELECT run_id,revision,status,mode,scenario_snapshot FROM runs WHERE run_id=%s"
+            + (" FOR UPDATE" if lock else ""), (rid,)).fetchone()
+        if state is None or not exercise_access(cur, rid, actor_ref):
+            return None, "not_found"
+        if state["revision"] != expected_revision:
+            return None, "stale_revision"
+        if cur.execute("SELECT 1 FROM run_events WHERE parent_run_id=%s OR child_run_id=%s",
+                       (rid,rid)).fetchone():
+            return None, "event_exists"
+        manual = cur.execute("SELECT fixed FROM manual_drafts WHERE run_id=%s",(rid,)).fetchone()
+        if not manual or not manual["fixed"]:
+            return None, "manual_required"
+        dialogue = cur.execute("SELECT negotiation,pending FROM dialogue WHERE run_id=%s",(rid,)).fetchone()
+        if dialogue["pending"] is not None or dialogue["negotiation"]["status"] not in (
+                "ready","explain_only","agreed","no_agreement"):
+            return None, "chat_open"
+        assignment = cur.execute("SELECT planned_event FROM exercise_assignments WHERE run_id=%s",
+                                 (rid,)).fetchone()
+        if assignment is not None and assignment["planned_event"] != event_code:
+            return None, "invalid_event"
+        return state, None
+
+    def preview_event(self, run_id, expected_revision, event_code, actor_ref, actor_role):
+        """Read-only preview of a server-owned event from the saved snapshot."""
+        if actor_role != "head" or not isinstance(actor_ref,str) or not actor_ref.strip():
+            return {"ok":False,"error":"forbidden"}
+        try:
+            rid = UUID(str(run_id))
+        except (ValueError,TypeError):
+            return {"ok":False,"error":"not_found"}
+        with self.pg.connect(DATABASE,"reader") as conn, conn.cursor(row_factory=dict_row) as cur:
+            cur.execute("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ")
+            state,error = self._event_parent(cur,rid,expected_revision,event_code,actor_ref)
+            if error:
+                return {"ok":False,"error":error}
+            try:
+                scenario,changes = apply_event(state["scenario_snapshot"],event_code)
+            except InvalidPlan as exc:
+                return {"ok":False,"error":str(exc)}
+            return {"ok":True,"scenario":scenario,"event_version":EVENT_VERSION,"changes":changes}
+
+
+    def create_event_run(self, run_id, expected_revision, event_code, actor_ref,
+                         actor_role, creation_id, event_version, proposals, validate):
+        """Create the child, link and recovery key in one transaction."""
+        if actor_role != "head" or not isinstance(actor_ref,str) or not actor_ref.strip():
+            return {"ok":False,"error":"forbidden"}
+        try:
+            rid, key = UUID(str(run_id)), UUID(str(creation_id))
+        except (ValueError,TypeError):
+            return {"ok":False,"error":"invalid_input"}
+        if event_version != EVENT_VERSION or event_code not in EVENT_CODES:
+            return {"ok":False,"error":"invalid_event"}
+        if type(expected_revision) is not int or expected_revision < 0:
+            return {"ok":False,"error":"invalid_input"}
+        parameters = {"operation":"event","parent_run_id":str(rid),
+                      "event_code":event_code,"event_version":event_version,"expected_revision":expected_revision}
+        with self.pg.connect(DATABASE) as conn, conn.cursor(row_factory=dict_row) as cur:
+            cur.execute("SELECT pg_advisory_xact_lock(hashtextextended(%s, 0))",
+                        (json.dumps([actor_ref,str(key)]),))
+            previous = cur.execute("SELECT parameters,run_id FROM run_creations WHERE actor_ref=%s AND creation_id=%s",
+                                   (actor_ref,key)).fetchone()
+            if previous is not None:
+                if previous["parameters"] != parameters:
+                    return {"ok":False,"error":"creation_conflict"}
+                if not exercise_access(cur,rid,actor_ref) or not exercise_access(cur,previous["run_id"],actor_ref):
+                    return {"ok":False,"error":"not_found"}
+                return {"ok":True,"run":self._run(cur,previous["run_id"])}
+            state,error = self._event_parent(cur,rid,expected_revision,event_code,actor_ref,lock=True)
+            if error:
+                return {"ok":False,"error":error}
+            try:
+                scenario,changes = apply_event(state["scenario_snapshot"],event_code)
+            except InvalidPlan as exc:
+                return {"ok":False,"error":str(exc)}
+            rules = cur.execute("SELECT rules_version FROM runs WHERE run_id=%s",(rid,)).fetchone()["rules_version"]
+            error = validate(scenario,rules,proposals)
+            if error:
+                return {"ok":False,"error":error}
+            profile = cur.execute("SELECT weights,formula_version FROM run_weights WHERE run_id=%s",(rid,)).fetchone()
+            weights = profile["weights"] if profile else dict(DEFAULT_WEIGHTS)
+            try:
+                for plan in proposals:
+                    score_plan(scenario,plan["assignments"],weights)
+            except InvalidPlan as exc:
+                return {"ok":False,"error":str(exc)}
+            child = uuid4()
+            cur.execute("INSERT INTO runs (run_id,scenario_snapshot,rules_version,mode) VALUES (%s,%s,%s,%s)",
+                        (child,Jsonb(scenario),rules,state["mode"]))
+            if profile is not None:
+                cur.execute("INSERT INTO run_weights (run_id,formula_version,weights) VALUES (%s,%s,%s)",
+                            (child,profile["formula_version"],Jsonb(weights)))
+            for plan in proposals:
+                cur.execute("INSERT INTO plans VALUES (%s,%s,%s)",(child,plan["plan_id"],Jsonb(plan)))
+            negotiation = {"base_plan_id":None,"status":"ready","summary":"","accepted_count":0}
+            cur.execute("INSERT INTO dialogue (run_id,negotiation) VALUES (%s,%s)",(child,Jsonb(negotiation)))
+            cur.execute("INSERT INTO manual_drafts (run_id) VALUES (%s)",(child,))
+            # The parent row is still locked. Keep only published plan IDs and
+            # assignments, never comments, negotiation transcripts or drafts.
+            baseline = {
+                "revision": expected_revision,
+                "scenario": state["scenario_snapshot"],
+                "plans": cur.execute("""SELECT plan_id,payload->'assignments' AS assignments
+                    FROM plans WHERE run_id=%s ORDER BY plan_id""", (rid,)).fetchall(),
+            }
+            cur.execute("""INSERT INTO run_events
+                (parent_run_id,child_run_id,event_code,event_version,changes,baseline)
+                VALUES (%s,%s,%s,%s,%s,%s)""",
+                        (rid, child, event_code, event_version, Jsonb(changes), Jsonb(baseline)))
+            if cur.execute("SELECT 1 FROM exercise_assignments WHERE run_id=%s", (rid,)).fetchone():
+                stages = ["conditions"]
+                if state["mode"] == "standard":
+                    stages.append("plans_visible")
+                cur.executemany("INSERT INTO event_exposures (child_run_id,stage) VALUES (%s,%s)",
+                                [(child, stage) for stage in stages])
+            cur.execute("INSERT INTO run_creations (actor_ref,creation_id,parameters,run_id) VALUES (%s,%s,%s,%s)",
+                        (actor_ref,key,Jsonb(parameters),child))
+            return {"ok":True,"run":self._run(cur,child)}
+
+
+    def get_event(self, run_id, actor_ref, actor_role):
+        """Return only an applied event, never a planned exercise event."""
+        if actor_role not in ("head","education","research") or not isinstance(actor_ref,str) or not actor_ref.strip():
+            return {"ok":False,"error":"forbidden"}
+        try:
+            rid = UUID(str(run_id))
+        except (ValueError,TypeError):
+            return {"ok":False,"error":"not_found"}
+        with self.pg.connect(DATABASE,"reader") as conn, conn.cursor(row_factory=dict_row) as cur:
+            cur.execute("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ")
+            row = cur.execute("""SELECT parent_run_id,child_run_id,event_code,event_version,changes
+                FROM run_events WHERE parent_run_id=%s OR child_run_id=%s""",(rid,rid)).fetchone()
+            if row is None or not all(exercise_access(cur,row[k],actor_ref)
+                                      for k in ("parent_run_id","child_run_id")):
+                return {"ok":False,"error":"not_found"}
+            for k in ("parent_run_id","child_run_id"):
+                row[k] = str(row[k])
+            return {"ok":True,"event":row}
