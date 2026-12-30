@@ -150,6 +150,7 @@
     }
   }
   function renderBoard(){
+    globalThis.EventBoard?.mount(run,lang,denyAccess);
     if(!run)return;
     const s=run.scenario,known=s.id==="week-01";
     text("scenario-id",s.id+" · "+scName(s));text("scenario-title",C.translate(s.event,lang));
@@ -253,6 +254,7 @@
     for(const id of ["analytics-source","summary","balance","negotiation-status","negotiation-summary","rec-education","rec-research","final"])text(id,"");
   }
   function clearRun(){
+    globalThis.EventBoard?.reset();
     globalThis.BoardPolish?.reset();$("chat-link").hidden=true;$("chat-link").removeAttribute("href");session?.dispose();session=null;run=null;ui={task:null,staff:null,window:null,mobileStaff:null,base:"A",drag:null};selected="A";
     $("manual-board").replaceChildren();clearPublished();$("published-board").hidden=true;$("dashboard").hidden=true;
     for(const id of ["scenario-id","scenario-title","scenario-info","role","run-info","presence"])text(id,"");
